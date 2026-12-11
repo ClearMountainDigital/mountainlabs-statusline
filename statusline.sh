@@ -169,8 +169,15 @@ _stat_ms(){ stat -f '%m %z' "$@" 2>/dev/null || stat -c '%Y %s' "$@" 2>/dev/null
 # Pricing lives in the `rates()` table below — the single source; no other copy
 # exists. Per MTok: bi = base input, bo = output, cr = cache-read multiple of bi
 # (0.1 on most models, 0.05 on Opus 5.5 / Sonnet 5.5, 0.025 on Fable / Mythos
-# 5.1+). Cache writes are bi ×1.25 (5m) and ×2 (1h) on every model. Fast mode
-# (usage.speed "fast") doubles every rate; usage.inference_geo "us" adds ×1.1.
+# 5.1+). Cache writes are bi ×1.25 (5m) and ×2 (1h) on every model.
+# fm = fast-mode multiple, applied when usage.speed is "fast". Every published
+# fast price is 2× (Opus 5.5, Opus 5, Fable / Mythos 5.2), so 2× is the default.
+# Opus 4.6-4.8 once had fast mode too, but their fast prices are no longer
+# published; they also get 2×, which may under-report them. Give a model its own
+# fm in its row if a different fast price is published.
+# usage.inference_geo "us" adds ×1.1. The price follows the request's US-only
+# setting; with default routing the field reads "global" (checked on 17,844 real
+# subagent replies, 2026-12-11), so "us" means the request asked for US-only.
 # Haiku 5.5 alone is priced by prompt size: a request whose prompt (input + cache
 # read + cache write) is over 100k tokens pays the higher row. Version suffixes
 # end in ($|[^0-9]) so a dated ID such as fable-5-2026xxxx can't match fable-5-2.
@@ -201,7 +208,7 @@ agent_spend(){ # $1 subagents dir  $2 cache file
           ($m.usage.speed // ""), ($m.usage.inference_geo // "")] | @tsv' "$f" 2>/dev/null
     done | awk -F'\t' -v n="$n" '
       function rates(mo, prompt){
-        cr=0.1
+        cr=0.1; fm=2
         if(mo ~ /haiku-5-5($|[^0-9])/){ if(prompt>100000){bi=0.5;bo=2.5} else {bi=0.1;bo=0.5} }
         else if(mo ~ /3-5-haiku/){bi=0.8;bo=4}                      # Haiku 3.5 (retired)
         else if(mo ~ /3-haiku/){bi=0.25;bo=1.25}                    # Haiku 3 (retired)
@@ -222,7 +229,7 @@ agent_spend(){ # $1 subagents dir  $2 cache file
           mo=f[2]; inp=f[3]; out=f[4]; rd=f[5]; c5=f[6]; c1=f[7]; cctot=f[8]
           if(c5==0 && c1==0) c5=cctot             # fallback: treat unknown cache as 5m
           rates(mo, inp+rd+c5+c1)
-          mul=1; if(f[9]=="fast") mul*=2; if(f[10]=="us") mul*=1.1
+          mul=1; if(f[9]=="fast") mul*=fm; if(f[10]=="us") mul*=1.1
           tot+=mul*(inp*bi+rd*bi*cr+c5*bi*1.25+c1*bi*2+out*bo)/1e6 }
         printf "%d %.2f", n+0, tot+0 }'
   )"

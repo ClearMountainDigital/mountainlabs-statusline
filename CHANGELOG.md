@@ -34,8 +34,10 @@ figure was about 3.3× too high.
 
 ### Added
 - **Fast mode and US-only inference in agent spend.** A subagent reply with
-  `usage.speed: "fast"` is priced at 2× (the fast-mode rate on every model that
-  offers it); `usage.inference_geo: "us"` adds ×1.1.
+  `usage.speed: "fast"` is priced at the model's fast multiple, set per row in
+  `rates()`: 2× on every model with a published fast price (Opus 5.5, Opus 5,
+  Fable / Mythos 5.2). Opus 4.6–4.8 fast prices are no longer published; they use
+  2× too, which may under-report them. `usage.inference_geo: "us"` adds ×1.1.
 - **Cached totals follow the price table.** The table's sync date is part of the
   agent-spend cache key, so an upgrade re-prices old transcripts instead of showing
   a total cached under the old rates.
