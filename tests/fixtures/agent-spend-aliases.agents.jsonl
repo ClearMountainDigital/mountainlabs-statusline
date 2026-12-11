@@ -1,0 +1,5 @@
+{"type":"assistant","message":{"id":"msg_bedrock","model":"anthropic.claude-opus-4-6-v1","usage":{"input_tokens":1000000,"output_tokens":1000000}}}
+{"type":"assistant","message":{"id":"msg_bedrock_geo","model":"us.anthropic.claude-opus-4-6-v1:0","usage":{"input_tokens":1000000,"output_tokens":1000000}}}
+{"type":"assistant","message":{"id":"msg_opus40","model":"claude-opus-4-0","usage":{"input_tokens":1000000,"output_tokens":1000000}}}
+{"type":"assistant","message":{"id":"msg_sonnet40","model":"claude-sonnet-4-0","usage":{"input_tokens":1000000,"output_tokens":1000000}}}
+{"type":"assistant","message":{"id":"msg_haikulatest","model":"claude-3-5-haiku-latest","usage":{"input_tokens":1000000,"output_tokens":1000000}}}

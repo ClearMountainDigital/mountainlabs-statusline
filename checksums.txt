@@ -1,1 +1,1 @@
-7903e74707f1e9c29e8d6ce3d747d9bd6f1eb3ff68b7ecd11354f9c2958b52d4  statusline.sh
+ba98ead0b393c0af9bb62f52e19eac211ed8eac8dcef3f6c4c3e5c024a29b09f  statusline.sh

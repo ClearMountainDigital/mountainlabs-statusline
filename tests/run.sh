@@ -289,7 +289,10 @@ done
 # reads the live price table, so a lost rates-begin/end marker fails here too.
 if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = check-models ]; }; then
   cm="$TMPROOT/check-models/p/s/subagents"; mkdir -p "$cm"
-  printf '%s\n' '{"type":"assistant","message":{"model":"claude-opus-5-5"}}' \
+  # The first line is cut short, like a transcript a live session is still
+  # writing: the lines after it must still be read.
+  printf '%s\n' '{"type":"assistant","message":{"mod' \
+                '{"type":"assistant","message":{"model":"claude-opus-5-5"}}' \
                 '{"type":"assistant","message":{"model":"claude-opus-9-9"}}' > "$cm/agent-1.jsonl"
   cmout="$("$TESTS_DIR/check-models.sh" "$TMPROOT/check-models" 2>&1)"; cmrc=$?
   if [ "$cmrc" -eq 1 ] && printf '%s\n' "$cmout" | grep -q '^ok  *claude-opus-5-5$' \

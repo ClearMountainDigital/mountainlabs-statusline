@@ -181,7 +181,8 @@ _stat_ms(){ stat -f '%m %z' "$@" 2>/dev/null || stat -c '%Y %s' "$@" 2>/dev/null
 # Haiku 5.5 alone is priced by prompt size: a request whose prompt (input + cache
 # read + cache write) is over 100k tokens pays the higher row.
 # Each row names its exact versions through ver(): a version matches only when the
-# ID ends there, or goes on with a date (-2025xxxx) or a non-version suffix (@, [),
+# ID ends there, or goes on with a date (-2025xxxx), a Bedrock -v1, -latest, the
+# -0 of an alias such as claude-opus-4-0, or a non-version suffix (@ [ : .),
 # so opus-5 can't swallow a future opus-5-6. An ID no row names is priced like the
 # newest model of its family and tagged "fallback"; tests/check-models.sh lists
 # those, which is how a new model gets noticed.
@@ -212,7 +213,7 @@ agent_spend(){ # $1 subagents dir  $2 cache file
           ($m.usage.speed // ""), ($m.usage.inference_geo // "")] | @tsv' "$f" 2>/dev/null
     done | awk -F'\t' -v n="$n" '
       # rates-begin: tests/check-models.sh runs the lines down to rates-end.
-      function ver(m, b){ return m ~ (b "($|-20[0-9][0-9][0-9][0-9][0-9][0-9]|[^-0-9])") }
+      function ver(m, b){ return m ~ (b "($|-20[0-9][0-9][0-9][0-9][0-9][0-9]|-v[0-9]|-latest|-0($|[^-0-9])|[^-0-9])") }
       function rates(mo, prompt){
         cr=0.1; fm=2; hit="row"
         if(ver(mo,"haiku-5-5")){ if(prompt>100000){bi=0.5;bo=2.5} else {bi=0.1;bo=0.5} }

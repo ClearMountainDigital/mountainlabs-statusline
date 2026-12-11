@@ -25,9 +25,12 @@ DAYS="${2:-30}"
 fn="$(awk '/# rates-begin/{p=1} p{print} /# rates-end/{exit}' "$ROOT/statusline.sh")"
 [ -n "$fn" ] || { echo "check-models: rates-begin/rates-end markers not found in statusline.sh" >&2; exit 2; }
 
+# One jq per file, reading raw lines and skipping any that don't parse: a live
+# session's transcript can end in a half-written line, and a single stream over
+# every file would stop there and drop all later files — a false clean result.
 # <synthetic> marks a placeholder line Claude Code writes with zero usage.
-ids="$(find "$DIR" -path '*/subagents/*.jsonl' -mtime "-$DAYS" -exec cat {} + 2>/dev/null |
-  jq -r 'select(.type=="assistant") | .message.model // empty' 2>/dev/null |
+ids="$(find "$DIR" -path '*/subagents/*.jsonl' -mtime "-$DAYS" \
+    -exec jq -rR 'fromjson? | select(.type=="assistant") | .message.model // empty' {} \; 2>/dev/null |
   grep -v '^<synthetic>$' | sort -u)"
 [ -n "$ids" ] || { echo "check-models: no subagent transcripts in $DIR from the last $DAYS days"; exit 0; }
 

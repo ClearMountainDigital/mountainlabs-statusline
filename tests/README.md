@@ -87,7 +87,8 @@ default on essentially every git build.
 | `agent-spend-current` | Opus 5.5 + Fable 5.2 + Sonnet 5.5, 1M in / out / cache read each → `~$84.50`; locks each model's own cache-read rate (0.05× / 0.025× / 0.05×) and counts a reply written as two lines (same `message.id`) once |
 | `agent-spend-haiku55` | Haiku 5.5 at 100k prompt (lower row) and 1M prompt (upper row) → `~$3.24`; locks the 100k prompt-size threshold |
 | `agent-spend-fast-geo` | Opus 5.5 with `usage.speed` fast (×2) + Sonnet 5.5 with `inference_geo` us (×1.1) → `~$61.60`; plus `⚡` from `fast_mode` |
-| `check-models` | Not a fixture: runs `tests/check-models.sh` on a temp transcript; a model with a row prints `ok`, an unknown one prints `NO ROW` and exits 1 |
+| `check-models` | Not a fixture: runs `tests/check-models.sh` on a temp transcript that starts with a half-written line; the lines after it are still read, a model with a row prints `ok`, an unknown one prints `NO ROW` and exits 1 |
+| `agent-spend-aliases` | Bedrock (`anthropic.…-v1`, `us.anthropic.…-v1:0`), `-0` alias (`claude-opus-4-0`, `claude-sonnet-4-0`) and `-latest` IDs reach their own rows → `~$172.80`, not the newest-family fallback |
 | `git-clean` | Clean repo → `✓` |
 | `git-dirty` | `↑1 ↓2 +1 ✎1 …1` (ahead/behind + staged/modified/untracked) |
 | `git-detached` | Detached HEAD → short SHA |

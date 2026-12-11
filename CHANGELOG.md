@@ -45,7 +45,10 @@ figure was about 3.3× too high.
   price table has no row for, and exits 1 when it finds one. It is a release step
   (`RELEASING.md`). Each price row now names its exact versions, so a new model such
   as `opus-5-6` can no longer slip into the `opus-5` row; an unnamed ID is priced like
-  the newest model of its family and listed by the check.
+  the newest model of its family and listed by the check. Bedrock (`-v1`), `-latest`
+  and `-0` alias IDs (`claude-opus-4-0`) still reach their own rows. The check reads
+  each transcript on its own and skips a half-written line, so a live session can't
+  hide later files.
 - **Pre-commit hook** (`.githooks/pre-commit`) runs the tests and the linter before
   every commit. Turn it on once per clone: `git config core.hooksPath .githooks`.
   `tests/run.sh` now clears every inherited `GIT_*` variable first: git passes
