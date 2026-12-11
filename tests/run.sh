@@ -328,9 +328,12 @@ fi
 # readme-images: the README pictures and text example are drawn from the
 # readme-preview fixture and examples/ghostty.config. A change to either, or to
 # what the script prints, fails here until assets/render-assets.py is re-run.
-# It needs python3; without it the test is skipped, not failed. CI has python3.
+# It needs python3. On a contributor's machine without it the test is skipped. In
+# CI (CI=true) a missing python3 fails, so the check can't switch itself off there.
 if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = readme-images ]; }; then
-  if ! command -v python3 >/dev/null 2>&1; then
+  if ! command -v python3 >/dev/null 2>&1 && [ "${CI:-}" = true ]; then
+    printf 'FAIL     readme-images  (needs python3; CI must run this check)\n'; fail=$((fail + 1))
+  elif ! command -v python3 >/dev/null 2>&1; then
     printf 'SKIP     readme-images  (needs python3)\n'; skip=$((skip + 1))
   elif riout="$(python3 "$ROOT/assets/render-assets.py" --check 2>&1)"; then
     printf 'PASS     readme-images\n'; pass=$((pass + 1))

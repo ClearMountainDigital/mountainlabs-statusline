@@ -17,7 +17,8 @@ tests/run.sh --update git-dirty # regenerate one golden
 ```
 
 Dependencies: `bash`, `jq`, `git`, `awk`, `sed`. No network. `python3` for the
-`readme-images` test only; without it that test prints `SKIP`.
+`readme-images` test only; without it that test prints `SKIP`, except in CI
+(`CI=true`), where it fails.
 
 ## Linting
 

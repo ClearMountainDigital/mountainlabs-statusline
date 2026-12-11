@@ -12,6 +12,10 @@ All notable changes to this project are documented here. Format loosely follows
   `examples/ghostty.config`. The old pictures were drawn by hand and still showed
   Opus 4.8. The new `readme-images` test fails when a picture no longer matches, so the
   pictures change with the script.
+- **CI can't skip the picture check.** Without `python3` the `readme-images` test is
+  skipped on a contributor's machine, but fails in CI (`CI=true`).
+- **`RELEASING.md` says what to do with `[Unreleased]`:** rename it to the new version
+  and point its link at the tag.
 
 [Unreleased]: https://github.com/ClearMountainDigital/mountainlabs-statusline/compare/v1.4.0...main
 

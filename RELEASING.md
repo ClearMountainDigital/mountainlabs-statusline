@@ -7,8 +7,10 @@ commit, then tag.
 ## Steps
 
 1. **Bump the version** in the `statusline.sh` header (the `vX.Y.Z` on line 3).
-2. **Update `CHANGELOG.md`** — move the pending notes under a new `## [X.Y.Z] — YYYY-MM-DD`
-   heading.
+2. **Update `CHANGELOG.md`** — rename `## [Unreleased]` to `## [X.Y.Z] — YYYY-MM-DD`, and
+   change its link line to
+   `[X.Y.Z]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/vX.Y.Z`.
+   With no `[Unreleased]` section, write a new `## [X.Y.Z]` section for the changes.
 3. **Regenerate `checksums.txt`** so it matches the script you're about to tag:
 
    ```sh

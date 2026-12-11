@@ -9,7 +9,7 @@ lint green, update the goldens if the output changed on purpose.
 You need `bash`, `git`, `awk`, `date`, and [`jq`](https://jqlang.github.io/jq/). On
 macOS everything but `jq` is preinstalled (`brew install jq`). [`shellcheck`](https://www.shellcheck.net/)
 is needed for the lint step (`brew install shellcheck`). `python3` runs the `readme-images`
-test and redraws the README pictures; without it that one test is skipped.
+test and redraws the README pictures; without it that one test is skipped (CI fails it instead).
 
 Turn on the pre-commit hook once per clone. It runs the tests and the linter before
 every commit and stops the commit if either fails:
