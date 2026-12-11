@@ -1,0 +1,1 @@
+{"type":"assistant","message":{"id":"msg_p1","model":"claude-opus-5-5","usage":{"input_tokens":30000,"output_tokens":40000,"cache_read_input_tokens":600000,"speed":"standard","inference_geo":"global"}}}

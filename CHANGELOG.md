@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **The README pictures are drawn from the script.** `assets/render-assets.py` draws
+  `assets/preview.svg` and the README text example from the statusline's real output for
+  the new `readme-preview` fixture, and `assets/ghostty-theme.svg` from
+  `examples/ghostty.config`. The old pictures were drawn by hand and still showed
+  Opus 4.8. The new `readme-images` test fails when a picture no longer matches, so the
+  pictures change with the script.
+
+[Unreleased]: https://github.com/ClearMountainDigital/mountainlabs-statusline/compare/v1.4.0...main
+
 ## [1.4.0] — 2026-12-11
 
 Brings agent spend and the fast-mode flag up to date with the current Claude models:

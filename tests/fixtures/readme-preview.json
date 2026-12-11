@@ -1,0 +1,12 @@
+{
+  "model": { "id": "claude-opus-5-5", "display_name": "Opus 5.5" },
+  "effort": { "level": "high" },
+  "fast_mode": false,
+  "context_window": { "used_percentage": 7, "total_input_tokens": 68000, "context_window_size": 1000000 },
+  "rate_limits": {
+    "five_hour": { "used_percentage": 23, "resets_at": 1767233580 },
+    "seven_day": { "used_percentage": 41, "resets_at": 1767524400 }
+  },
+  "cost": { "total_cost_usd": 4.18, "total_duration_ms": 4350000, "total_lines_added": 148, "total_lines_removed": 23 },
+  "session_id": "readmepreview"
+}

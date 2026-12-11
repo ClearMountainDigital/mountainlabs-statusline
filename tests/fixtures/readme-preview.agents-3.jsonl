@@ -1,0 +1,1 @@
+{"type":"assistant","message":{"id":"msg_p3","model":"claude-haiku-5-5","usage":{"input_tokens":50000,"output_tokens":90000,"speed":"standard","inference_geo":"global"}}}

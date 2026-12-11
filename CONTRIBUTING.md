@@ -26,6 +26,7 @@ tests/run.sh                     # run all golden tests
 tests/run.sh git-dirty           # run one test by name
 tests/lint.sh                    # shellcheck every shell script
 tests/check-models.sh            # list subagent models the price table has no row for
+python3 assets/render-assets.py  # redraw the README pictures from the script's real output
 echo '{}' | ./statusline.sh      # render once by hand with a payload
 ```
 

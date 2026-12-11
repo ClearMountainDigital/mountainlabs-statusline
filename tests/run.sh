@@ -30,6 +30,11 @@ GOLDDIR="$TESTS_DIR/golden"
 
 UPDATE=0
 if [ "${1:-}" = "--update" ]; then UPDATE=1; shift; fi
+# --raw <name>: print that fixture's output with its color escapes kept and compare
+# nothing. assets/render-assets.py draws the README preview from it.
+RAW=0
+if [ "${1:-}" = "--raw" ]; then RAW=1; shift; fi
+if [ "$RAW" = 1 ] && [ -z "${1:-}" ]; then echo "usage: tests/run.sh --raw <fixture-name>" >&2; exit 2; fi
 ONLY="${1:-}"
 
 # ---- deterministic environment --------------------------------------------
@@ -148,8 +153,8 @@ mk_repo_untracked_dir(){
   echo "$d"
 }
 
-mk_repo_dirty(){
-  local root="$TMPROOT/git-dirty"
+mk_repo_dirty(){  # $1 optional folder name, so two fixtures can each build one
+  local root="$TMPROOT/${1:-git-dirty}"
   local bare="$root/origin.git" work="$root/my-project" rc="$root/remoteclone"
   mkdir -p "$root"
   git init -q --bare "$bare" >/dev/null 2>&1
@@ -213,6 +218,19 @@ mk_agent_transcript_opus5(){
 }
 
 # ---- payload assembly ------------------------------------------------------
+# Sibling <name>.agents*.jsonl files become that fixture's subagent transcripts,
+# one agent per file, so a pricing case is plain files, not a new mk_* function.
+# They live outside the workspace: inside a git fixture they'd count as untracked.
+attach_agents(){  # $1 fixture name  $2 workspace (unused)  $3 payload -> payload on stdout
+  local f i=0 sub="$TMPROOT/agents-$1/session/subagents"
+  for f in "$FIXDIR/$1".agents*.jsonl; do
+    [ -f "$f" ] || continue
+    i=$((i + 1)); mkdir -p "$sub"; cp "$f" "$sub/agent-$i.jsonl"
+  done
+  if [ "$i" -gt 0 ]; then printf '%s' "$3" | jq --arg tp "$TMPROOT/agents-$1/session.jsonl" '.transcript_path=$tp'
+  else printf '%s' "$3"; fi
+}
+
 build_payload(){  # $1 fixture name -> final JSON on stdout
   local name="$1" base ws tp
   base="$(cat "$FIXDIR/$name.json")"
@@ -239,15 +257,8 @@ build_payload(){  # $1 fixture name -> final JSON on stdout
         tp="$(mk_agent_transcript_opus5)"
         base="$(printf '%s' "$base" | jq --arg tp "$tp" '.transcript_path=$tp')"
         ;;
-    *)             ws="$TMPROOT/$name"; mkdir -p "$ws"
-        # A sibling <name>.agents.jsonl is copied in as that fixture's one subagent
-        # transcript, so a pricing case is two plain files, not a new mk_* function.
-        if [ -f "$FIXDIR/$name.agents.jsonl" ]; then
-          mkdir -p "$ws/session/subagents"
-          cp "$FIXDIR/$name.agents.jsonl" "$ws/session/subagents/agent-1.jsonl"
-          base="$(printf '%s' "$base" | jq --arg tp "$ws/session.jsonl" '.transcript_path=$tp')"
-        fi
-        ;;
+    readme-preview) ws="$(mk_repo_dirty readme-preview)"; base="$(attach_agents "$name" "$ws" "$base")" ;;
+    *)             ws="$TMPROOT/$name"; mkdir -p "$ws"; base="$(attach_agents "$name" "$ws" "$base")" ;;
   esac
   printf '%s' "$base" | jq --arg d "$ws" '.workspace.current_dir=$d'
 }
@@ -262,11 +273,13 @@ for fx in "$FIXDIR"/*.json; do
   # An optional <name>.env is sourced (exported) only for that fixture, so a case
   # can exercise env-var / config-file overrides (#0007). Absent = plain run.
   envfile="$FIXDIR/$name.env"
-  out="$(build_payload "$name" | (
+  raw="$(build_payload "$name" | (
     # shellcheck disable=SC1090  # per-fixture override file, path is dynamic
     [ -f "$envfile" ] && { set -a; . "$envfile"; set +a; }
     exec "$STATUSLINE"
-  ) | strip_ansi)"
+  ))"
+  if [ "$RAW" = 1 ]; then printf '%s\n' "$raw"; exit 0; fi
+  out="$(printf '%s\n' "$raw" | strip_ansi)"
 
   if [ "$UPDATE" = 1 ]; then
     printf '%s\n' "$out" > "$gold"
@@ -301,6 +314,18 @@ if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = check-models ]; }; then
   else
     printf 'FAIL     check-models  (exit %s)\n' "$cmrc"
     printf '%s\n' "$cmout" | sed 's/^/         /'; fail=$((fail + 1))
+  fi
+fi
+
+# readme-images: the README pictures and text example are drawn from the
+# readme-preview fixture and examples/ghostty.config. A change to either, or to
+# what the script prints, fails here until assets/render-assets.py is re-run.
+if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = readme-images ]; }; then
+  if riout="$(python3 "$ROOT/assets/render-assets.py" --check 2>&1)"; then
+    printf 'PASS     readme-images\n'; pass=$((pass + 1))
+  else
+    printf 'FAIL     readme-images\n'
+    printf '%s\n' "$riout" | sed 's/^/         /'; fail=$((fail + 1))
   fi
 fi
 

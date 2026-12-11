@@ -54,8 +54,9 @@ that would otherwise vary per machine or per run (see the environment block in
 - **Paths** — only directory *basenames* appear in the output, and the temp repos use
   fixed names (`my-project`, `feature-wt`), so no absolute path reaches a golden.
 - **Agent spend** — a synthetic subagent transcript with fixed token counts; the cost
-  cache is redirected to a temp `XDG_CACHE_HOME`. A fixture with a sibling `<name>.agents.jsonl`
-  gets that file as its one subagent transcript — no harness change needed.
+  cache is redirected to a temp `XDG_CACHE_HOME`. Each sibling `<name>.agents*.jsonl` (for example
+  `<name>.agents.jsonl`, `<name>.agents-2.jsonl`) becomes one subagent transcript of that
+  fixture — no harness change needed.
   Write its lines in the shape Claude Code really writes: copy a real
   `subagents/agent-*.jsonl` line and change only the numbers. Keep `message.id`,
   `usage.speed` and `usage.inference_geo`, and write a reply with several content
@@ -87,6 +88,8 @@ default on essentially every git build.
 | `agent-spend-current` | Opus 5.5 + Fable 5.2 + Sonnet 5.5, 1M in / out / cache read each → `~$84.50`; locks each model's own cache-read rate (0.05× / 0.025× / 0.05×) and counts a reply written as two lines (same `message.id`) once |
 | `agent-spend-haiku55` | Haiku 5.5 at 100k prompt (lower row) and 1M prompt (upper row) → `~$3.24`; locks the 100k prompt-size threshold |
 | `agent-spend-fast-geo` | Opus 5.5 with `usage.speed` fast (×2) + Sonnet 5.5 with `inference_geo` us (×1.1) → `~$61.60`; plus `⚡` from `fast_mode` |
+| `readme-preview` | The README example: a dirty repo, rate limits, lines changed and three subagents (Opus 5.5, Sonnet 5.5, Haiku 5.5). `assets/render-assets.py` draws `assets/preview.svg` and the README text example from its output |
+| `readme-images` | Not a fixture: runs `assets/render-assets.py --check`. Fails when `assets/preview.svg`, `assets/ghostty-theme.svg` or the README text example no longer match the `readme-preview` output and `examples/ghostty.config`. Fix: `python3 assets/render-assets.py` |
 | `check-models` | Not a fixture: runs `tests/check-models.sh` on a temp transcript that starts with a half-written line; the lines after it are still read, a model with a row prints `ok`, an unknown one prints `NO ROW` and exits 1 |
 | `agent-spend-aliases` | Bedrock (`anthropic.…-v1`, `us.anthropic.…-v1:0`), `-0` alias (`claude-opus-4-0`, `claude-sonnet-4-0`) and `-latest` IDs reach their own rows → `~$172.80`, not the newest-family fallback |
 | `git-clean` | Clean repo → `✓` |
