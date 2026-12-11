@@ -68,6 +68,12 @@ export XDG_CACHE_HOME="$TMPROOT/cache"
 # committed sample conf, referenced via the exported $ROOT.
 export XDG_CONFIG_HOME="$TMPROOT/config"
 unset MOUNTAINLABS_STATUSLINE_CONFIG
+# Clear every tunable the script reads from the environment (env > file > default),
+# so a palette or threshold in the developer's shell can't reach a golden or the
+# README pictures. The names come from the script's own `: "${NAME:=...}"` lines.
+# shellcheck disable=SC2016  # the ${ in the patterns is literal text to match
+while read -r _t; do unset "$_t"; done < <(grep -v '^[[:space:]]*#' "$ROOT/statusline.sh" \
+  | grep -o ': "\${[A-Z_][A-Z0-9_]*:=' | sed 's/^: "\${//; s/:=$//' | sort -u)
 export ROOT
 
 # Freeze `date +%s` via a PATH shim so the 5h/weekly reset countdowns are stable.
