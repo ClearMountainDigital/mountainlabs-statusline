@@ -16,7 +16,8 @@ tests/run.sh --update           # regenerate all goldens (after an intended chan
 tests/run.sh --update git-dirty # regenerate one golden
 ```
 
-Dependencies: `bash`, `jq`, `git`, `awk`, `sed`. No network.
+Dependencies: `bash`, `jq`, `git`, `awk`, `sed`. No network. `python3` for the
+`readme-images` test only; without it that test prints `SKIP`.
 
 ## Linting
 

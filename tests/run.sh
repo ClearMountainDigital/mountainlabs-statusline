@@ -265,7 +265,7 @@ build_payload(){  # $1 fixture name -> final JSON on stdout
 
 # ---- run -------------------------------------------------------------------
 mkdir -p "$GOLDDIR"
-pass=0; fail=0; upd=0
+pass=0; fail=0; upd=0; skip=0
 for fx in "$FIXDIR"/*.json; do
   name="$(basename "$fx" .json)"
   [ -n "$ONLY" ] && [ "$ONLY" != "$name" ] && continue
@@ -277,8 +277,10 @@ for fx in "$FIXDIR"/*.json; do
     # shellcheck disable=SC1090  # per-fixture override file, path is dynamic
     [ -f "$envfile" ] && { set -a; . "$envfile"; set +a; }
     exec "$STATUSLINE"
-  ))"
-  if [ "$RAW" = 1 ]; then printf '%s\n' "$raw"; exit 0; fi
+  ))"; rc=$?
+  # --raw passes a statusline failure on, so render-assets.py stops instead of
+  # drawing an empty picture.
+  if [ "$RAW" = 1 ]; then printf '%s\n' "$raw"; exit "$rc"; fi
   out="$(printf '%s\n' "$raw" | strip_ansi)"
 
   if [ "$UPDATE" = 1 ]; then
@@ -320,8 +322,11 @@ fi
 # readme-images: the README pictures and text example are drawn from the
 # readme-preview fixture and examples/ghostty.config. A change to either, or to
 # what the script prints, fails here until assets/render-assets.py is re-run.
+# It needs python3; without it the test is skipped, not failed. CI has python3.
 if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = readme-images ]; }; then
-  if riout="$(python3 "$ROOT/assets/render-assets.py" --check 2>&1)"; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf 'SKIP     readme-images  (needs python3)\n'; skip=$((skip + 1))
+  elif riout="$(python3 "$ROOT/assets/render-assets.py" --check 2>&1)"; then
     printf 'PASS     readme-images\n'; pass=$((pass + 1))
   else
     printf 'FAIL     readme-images\n'
@@ -329,7 +334,7 @@ if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = readme-images ]; }; then
   fi
 fi
 
-if [ -n "$ONLY" ] && [ "$((pass + fail + upd))" -eq 0 ]; then
+if [ -n "$ONLY" ] && [ "$((pass + fail + upd + skip))" -eq 0 ]; then
   printf 'No fixture named "%s" in %s\n' "$ONLY" "$FIXDIR"; exit 2
 fi
 if [ "$UPDATE" = 1 ]; then printf '\nUpdated %d golden(s).\n' "$upd"; exit 0; fi
