@@ -3,7 +3,10 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [1.4.1] — 2026-12-11
+
+The README pictures now come from the script, and the release steps and CI guard are
+tighter. `statusline.sh` behaves exactly as in 1.4.0.
 
 ### Changed
 - **The README pictures are drawn from the script.** `assets/render-assets.py` draws
@@ -17,7 +20,7 @@ All notable changes to this project are documented here. Format loosely follows
 - **`RELEASING.md` says what to do with `[Unreleased]`:** rename it to the new version
   and point its link at the tag.
 
-[Unreleased]: https://github.com/ClearMountainDigital/mountainlabs-statusline/compare/v1.4.0...main
+[1.4.1]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.4.1
 
 ## [1.4.0] — 2026-12-11
 
