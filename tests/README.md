@@ -56,6 +56,11 @@ that would otherwise vary per machine or per run (see the environment block in
 - **Agent spend** — a synthetic subagent transcript with fixed token counts; the cost
   cache is redirected to a temp `XDG_CACHE_HOME`. A fixture with a sibling `<name>.agents.jsonl`
   gets that file as its one subagent transcript — no harness change needed.
+  Write its lines in the shape Claude Code really writes: copy a real
+  `subagents/agent-*.jsonl` line and change only the numbers. Keep `message.id`,
+  `usage.speed` and `usage.inference_geo`, and write a reply with several content
+  blocks as several lines that share one `message.id` and repeat the same `usage`.
+  A hand-made one-line-per-reply shape hid a double count from v1.2 to v1.3.
 
 Assumption: git uses its default **SHA-1** object format (only the `git-detached`
 short SHA depends on this). Neutering the global config makes that the effective
@@ -82,6 +87,7 @@ default on essentially every git build.
 | `agent-spend-current` | Opus 5.5 + Fable 5.2 + Sonnet 5.5, 1M in / out / cache read each → `~$84.50`; locks each model's own cache-read rate (0.05× / 0.025× / 0.05×) and counts a reply written as two lines (same `message.id`) once |
 | `agent-spend-haiku55` | Haiku 5.5 at 100k prompt (lower row) and 1M prompt (upper row) → `~$3.24`; locks the 100k prompt-size threshold |
 | `agent-spend-fast-geo` | Opus 5.5 with `usage.speed` fast (×2) + Sonnet 5.5 with `inference_geo` us (×1.1) → `~$61.60`; plus `⚡` from `fast_mode` |
+| `check-models` | Not a fixture: runs `tests/check-models.sh` on a temp transcript; a model with a row prints `ok`, an unknown one prints `NO ROW` and exits 1 |
 | `git-clean` | Clean repo → `✓` |
 | `git-dirty` | `↑1 ↓2 +1 ✎1 …1` (ahead/behind + staged/modified/untracked) |
 | `git-detached` | Detached HEAD → short SHA |

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs the golden tests and shellcheck before every commit, so a red suite never
+# lands. Enable once per clone:  git config core.hooksPath .githooks
+set -u
+root="$(git rev-parse --show-toplevel)" || exit 1
+# Git exports GIT_DIR / GIT_INDEX_FILE to hooks; the tests build their own repos and
+# must never see the real one. tests/run.sh clears these too; this is the second guard.
+for _v in $(compgen -e | grep '^GIT_'); do unset "$_v"; done
+if ! out="$("$root/tests/run.sh" 2>&1)"; then
+  printf '%s\n' "$out" | grep -v '^PASS'
+  echo "pre-commit: tests failed, commit stopped." >&2; exit 1
+fi
+"$root/tests/lint.sh" || { echo "pre-commit: lint failed, commit stopped." >&2; exit 1; }

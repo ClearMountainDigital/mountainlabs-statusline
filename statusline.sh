@@ -179,8 +179,12 @@ _stat_ms(){ stat -f '%m %z' "$@" 2>/dev/null || stat -c '%Y %s' "$@" 2>/dev/null
 # setting; with default routing the field reads "global" (checked on 17,844 real
 # subagent replies, 2026-12-11), so "us" means the request asked for US-only.
 # Haiku 5.5 alone is priced by prompt size: a request whose prompt (input + cache
-# read + cache write) is over 100k tokens pays the higher row. Version suffixes
-# end in ($|[^0-9]) so a dated ID such as fable-5-2026xxxx can't match fable-5-2.
+# read + cache write) is over 100k tokens pays the higher row.
+# Each row names its exact versions through ver(): a version matches only when the
+# ID ends there, or goes on with a date (-2025xxxx) or a non-version suffix (@, [),
+# so opus-5 can't swallow a future opus-5-6. An ID no row names is priced like the
+# newest model of its family and tagged "fallback"; tests/check-models.sh lists
+# those, which is how a new model gets noticed.
 # Sync with https://platform.claude.com/docs/en/about-claude/pricing and move
 # `pricing` to the sync date: it is part of the cache key, so a rate change
 # re-prices old transcripts instead of serving a stale cached total.
@@ -207,21 +211,31 @@ agent_spend(){ # $1 subagents dir  $2 cache file
           ($m.usage.cache_creation_input_tokens // 0),
           ($m.usage.speed // ""), ($m.usage.inference_geo // "")] | @tsv' "$f" 2>/dev/null
     done | awk -F'\t' -v n="$n" '
+      # rates-begin: tests/check-models.sh runs the lines down to rates-end.
+      function ver(m, b){ return m ~ (b "($|-20[0-9][0-9][0-9][0-9][0-9][0-9]|[^-0-9])") }
       function rates(mo, prompt){
-        cr=0.1; fm=2
-        if(mo ~ /haiku-5-5($|[^0-9])/){ if(prompt>100000){bi=0.5;bo=2.5} else {bi=0.1;bo=0.5} }
-        else if(mo ~ /3-5-haiku/){bi=0.8;bo=4}                      # Haiku 3.5 (retired)
-        else if(mo ~ /3-haiku/){bi=0.25;bo=1.25}                    # Haiku 3 (retired)
-        else if(mo ~ /haiku/){bi=1;bo=5}                            # Haiku 4.5
-        else if(mo ~ /(fable|mythos)-5-2($|[^0-9])/){bi=8;bo=40;cr=0.025}
-        else if(mo ~ /(fable|mythos)-5-1($|[^0-9])/){bi=10;bo=50;cr=0.025}
-        else if(mo ~ /fable|mythos/){bi=10;bo=50}                   # Fable / Mythos 5
-        else if(mo ~ /opus-5-5($|[^0-9])/){bi=4;bo=20;cr=0.05}
-        else if(mo ~ /opus-(4-(5|6|7|8)|5)/){bi=5;bo=25}            # Opus 4.5-4.8 + Opus 5
-        else if(mo ~ /opus/){bi=15;bo=75}                           # Opus 4.1 and earlier
-        else if(mo ~ /sonnet-5-5($|[^0-9])/){bi=2;bo=10;cr=0.05}
-        else if(mo ~ /sonnet-5/){bi=2;bo=10}                        # Sonnet 5
-        else {bi=3;bo=15} }                                         # Sonnet 4.x + unknown
+        cr=0.1; fm=2; hit="row"
+        if(ver(mo,"haiku-5-5")){ if(prompt>100000){bi=0.5;bo=2.5} else {bi=0.1;bo=0.5} }
+        else if(ver(mo,"haiku-4-5")){bi=1;bo=5}
+        else if(ver(mo,"3-5-haiku")){bi=0.8;bo=4}                           # retired
+        else if(ver(mo,"3-haiku")){bi=0.25;bo=1.25}                         # retired
+        else if(ver(mo,"fable-5-2") || ver(mo,"mythos-5-2")){bi=8;bo=40;cr=0.025}
+        else if(ver(mo,"fable-5-1") || ver(mo,"mythos-5-1")){bi=10;bo=50;cr=0.025}
+        else if(ver(mo,"fable-5") || ver(mo,"mythos-5")){bi=10;bo=50}
+        else if(ver(mo,"opus-5-5")){bi=4;bo=20;cr=0.05}
+        else if(ver(mo,"opus-5") || ver(mo,"opus-4-8") || ver(mo,"opus-4-7") ||
+                ver(mo,"opus-4-6") || ver(mo,"opus-4-5")){bi=5;bo=25}
+        else if(ver(mo,"opus-4-1") || ver(mo,"opus-4") || ver(mo,"3-opus")){bi=15;bo=75}
+        else if(ver(mo,"sonnet-5-5")){bi=2;bo=10;cr=0.05}
+        else if(ver(mo,"sonnet-5")){bi=2;bo=10}
+        else if(ver(mo,"sonnet-4-6") || ver(mo,"sonnet-4-5") || ver(mo,"sonnet-4") ||
+                ver(mo,"3-7-sonnet") || ver(mo,"3-5-sonnet")){bi=3;bo=15}
+        else { hit="fallback"                       # no row names this ID: newest of its family
+          if(mo ~ /haiku/){ if(prompt>100000){bi=0.5;bo=2.5} else {bi=0.1;bo=0.5} }
+          else if(mo ~ /fable|mythos/){bi=8;bo=40;cr=0.025}
+          else if(mo ~ /opus/){bi=4;bo=20;cr=0.05}
+          else {bi=2;bo=10;cr=0.05} } }                                     # Sonnet + unknown
+      # rates-end
       { k=($1!="") ? $1 : "line" NR; row[k]=$0 }
       END{
         for(k in row){

@@ -14,6 +14,13 @@
 # ============================================================================
 set -u
 
+# Clear every inherited GIT_* variable before any git call. A git hook runs this
+# script with GIT_DIR / GIT_INDEX_FILE pointing at the real repo, and the fixture
+# builders' git calls then act on it instead of their temp repos: a pre-commit run
+# once renamed the working branch to main and set core.bare=true. The harness sets
+# its own GIT_CONFIG_* further down.
+for _v in $(compgen -e | grep '^GIT_'); do unset "$_v"; done
+
 SELF="${BASH_SOURCE[0]:-$0}"
 TESTS_DIR="$(cd "$(dirname "$SELF")" && pwd)"
 ROOT="$(dirname "$TESTS_DIR")"
@@ -277,6 +284,22 @@ for fx in "$FIXDIR"/*.json; do
     fail=$((fail + 1))
   fi
 done
+
+# check-models self-test: a model with a row passes, one without is flagged. It
+# reads the live price table, so a lost rates-begin/end marker fails here too.
+if [ "$UPDATE" = 0 ] && { [ -z "$ONLY" ] || [ "$ONLY" = check-models ]; }; then
+  cm="$TMPROOT/check-models/p/s/subagents"; mkdir -p "$cm"
+  printf '%s\n' '{"type":"assistant","message":{"model":"claude-opus-5-5"}}' \
+                '{"type":"assistant","message":{"model":"claude-opus-9-9"}}' > "$cm/agent-1.jsonl"
+  cmout="$("$TESTS_DIR/check-models.sh" "$TMPROOT/check-models" 2>&1)"; cmrc=$?
+  if [ "$cmrc" -eq 1 ] && printf '%s\n' "$cmout" | grep -q '^ok  *claude-opus-5-5$' \
+     && printf '%s\n' "$cmout" | grep -q '^NO ROW  *claude-opus-9-9$'; then
+    printf 'PASS     check-models\n'; pass=$((pass + 1))
+  else
+    printf 'FAIL     check-models  (exit %s)\n' "$cmrc"
+    printf '%s\n' "$cmout" | sed 's/^/         /'; fail=$((fail + 1))
+  fi
+fi
 
 if [ -n "$ONLY" ] && [ "$((pass + fail + upd))" -eq 0 ]; then
   printf 'No fixture named "%s" in %s\n' "$ONLY" "$FIXDIR"; exit 2

@@ -18,8 +18,12 @@ commit, then tag.
 
 4. **Bump the installer default** — set `REF` in `install.sh` to the new tag
    (`REF="${MOUNTAINLABS_STATUSLINE_REF:-vX.Y.Z}"`).
-5. **Verify green:** `tests/run.sh && tests/lint.sh`.
-6. **Commit, then tag** the same commit:
+5. **Check the price table:** `tests/check-models.sh` must print no `NO ROW` line. A
+   `NO ROW` model is new: add its row to `rates()` in `statusline.sh` from the
+   [pricing page](https://platform.claude.com/docs/en/about-claude/pricing), move the
+   `pricing` date, and add a fixture for it.
+6. **Verify green:** `tests/run.sh && tests/lint.sh`.
+7. **Commit, then tag** the same commit:
 
    ```sh
    git commit -am "release: vX.Y.Z"

@@ -41,6 +41,16 @@ figure was about 3.3× too high.
 - **Cached totals follow the price table.** The table's sync date is part of the
   agent-spend cache key, so an upgrade re-prices old transcripts instead of showing
   a total cached under the old rates.
+- **`tests/check-models.sh`** lists every model in recent subagent transcripts that the
+  price table has no row for, and exits 1 when it finds one. It is a release step
+  (`RELEASING.md`). Each price row now names its exact versions, so a new model such
+  as `opus-5-6` can no longer slip into the `opus-5` row; an unnamed ID is priced like
+  the newest model of its family and listed by the check.
+- **Pre-commit hook** (`.githooks/pre-commit`) runs the tests and the linter before
+  every commit. Turn it on once per clone: `git config core.hooksPath .githooks`.
+  `tests/run.sh` now clears every inherited `GIT_*` variable first: git passes
+  `GIT_DIR` / `GIT_INDEX_FILE` to hooks, and without the clear the fixture builders
+  acted on the real repo (renamed the branch, set `core.bare`).
 - **Golden coverage:** `agent-spend-current`, `agent-spend-haiku55`,
   `agent-spend-fast-geo`, `model-fast`, `model-fast-off`. A fixture can now carry
   its subagent transcript as a sibling `<name>.agents.jsonl`.

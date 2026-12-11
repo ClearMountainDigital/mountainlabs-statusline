@@ -10,6 +10,13 @@ You need `bash`, `git`, `awk`, `date`, and [`jq`](https://jqlang.github.io/jq/).
 macOS everything but `jq` is preinstalled (`brew install jq`). [`shellcheck`](https://www.shellcheck.net/)
 is needed for the lint step (`brew install shellcheck`).
 
+Turn on the pre-commit hook once per clone. It runs the tests and the linter before
+every commit and stops the commit if either fails:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## Run the tests and the linter
 
 Both must be green before you open a PR — CI runs the same two on Linux and macOS.
@@ -18,6 +25,7 @@ Both must be green before you open a PR — CI runs the same two on Linux and ma
 tests/run.sh                     # run all golden tests
 tests/run.sh git-dirty           # run one test by name
 tests/lint.sh                    # shellcheck every shell script
+tests/check-models.sh            # list subagent models the price table has no row for
 echo '{}' | ./statusline.sh      # render once by hand with a payload
 ```
 
