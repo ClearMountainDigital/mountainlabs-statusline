@@ -3,6 +3,48 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.4.0] — 2026-12-11
+
+Brings agent spend and the fast-mode flag up to date with the current Claude models:
+Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 / 5.1 and Mythos 5.2 / 5.1. On a real
+118-subagent session the `agt` total drops from `~$689.63` to `~$207.47` — the old
+figure was about 3.3× too high.
+
+### Fixed
+- **Each subagent reply is counted once.** Claude Code writes one API reply as
+  several transcript lines (one per content block), and each repeats the reply's
+  full `usage`. `agent_spend` summed every line, so most replies were billed two or
+  three times. Lines are now grouped by `message.id`.
+- **Current models are priced at their own rates.** Re-synced against the
+  [pricing page](https://platform.claude.com/docs/en/about-claude/pricing)
+  (last synced 2026-12-11):
+  - Opus 5.5 `$4/$20` (was matched as Opus 5, `$5/$25`).
+  - Fable 5.2 / Mythos 5.2 `$8/$40` (was `$10/$50`).
+  - Haiku 5.5 `$0.10/$0.50`, or `$0.50/$2.50` when a request's prompt is over 100k
+    tokens (was Haiku 4.5's `$1/$5`, 10× too high).
+  - Cache reads now use each model's own multiple of base input: `0.05×` on Opus 5.5
+    and Sonnet 5.5, `0.025×` on Fable / Mythos 5.1 and 5.2, `0.1×` elsewhere (was
+    `0.1×` everywhere).
+  - Sonnet 5 stays `$2/$10`: its introductory price became the standard price.
+  - Haiku 3 / 3.5 IDs (`claude-3-haiku`, `claude-3-5-haiku`) now match their row;
+    the old `haiku-3` pattern never matched a real ID.
+- **The `⚡` fast-mode flag shows.** Claude Code sends fast mode as the boolean
+  `fast_mode`; the script read `.speed // .fast`, so the flag never appeared.
+  `.speed` / `.fast` are still honored, but only when they really say fast.
+
+### Added
+- **Fast mode and US-only inference in agent spend.** A subagent reply with
+  `usage.speed: "fast"` is priced at 2× (the fast-mode rate on every model that
+  offers it); `usage.inference_geo: "us"` adds ×1.1.
+- **Cached totals follow the price table.** The table's sync date is part of the
+  agent-spend cache key, so an upgrade re-prices old transcripts instead of showing
+  a total cached under the old rates.
+- **Golden coverage:** `agent-spend-current`, `agent-spend-haiku55`,
+  `agent-spend-fast-geo`, `model-fast`, `model-fast-off`. A fixture can now carry
+  its subagent transcript as a sibling `<name>.agents.jsonl`.
+
+[1.4.0]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.4.0
+
 ## [1.3.0] — 2026-07-28
 
 Adds pricing support for **Claude Opus 5** (`claude-opus-5`), released June 2026 and now
