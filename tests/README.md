@@ -54,7 +54,8 @@ that would otherwise vary per machine or per run (see the environment block in
 - **Paths** — only directory *basenames* appear in the output, and the temp repos use
   fixed names (`my-project`, `feature-wt`), so no absolute path reaches a golden.
 - **Agent spend** — a synthetic subagent transcript with fixed token counts; the cost
-  cache is redirected to a temp `XDG_CACHE_HOME`.
+  cache is redirected to a temp `XDG_CACHE_HOME`. A fixture with a sibling `<name>.agents.jsonl`
+  gets that file as its one subagent transcript — no harness change needed.
 
 Assumption: git uses its default **SHA-1** object format (only the `git-detached`
 short SHA depends on this). Neutering the global config makes that the effective
@@ -69,6 +70,7 @@ default on essentially every git build.
 | `model-1m` | 1M-context `∞` glyph + `high ▲`; mirrors the README example |
 | `model-fable` | Fable 5 name + `high ▲`; 1M window **without** `∞` (1M is Fable's default, name lacks the suffix) |
 | `model-standard` | Standard model name |
+| `model-fast` / `model-fast-off` | `fast_mode: true` shows `⚡`; `false` shows nothing (jq's `//` would read false as missing) |
 | `effort-high` / `-xhigh` / `-max` | Effort glyphs `▲` / `▲▲` / `◆◆◆` |
 | `effort-medium` | Effort text with **no** glyph (low/medium branch) |
 | `caps-present` | 5h/weekly bars in warn + danger zones, with reset countdowns |
@@ -77,6 +79,9 @@ default on essentially every git build.
 | `agent-spend` | Subagent transcript → `agt N·~$X (Y%)` segment |
 | `agent-spend-fable` | Fable 5 subagent (1M in + 1M out) → `~$60.00`; locks the `fable\|mythos` rate ($10/$50 per MTok) |
 | `agent-spend-opus5` | Opus 5 subagent (1M in + 1M out) → `~$30.00`; locks the Opus 5 rate ($5/$25 per MTok), guarding that `claude-opus-5` routes to the $5/$25 tier and not the $15/$75 opus fallback |
+| `agent-spend-current` | Opus 5.5 + Fable 5.2 + Sonnet 5.5, 1M in / out / cache read each → `~$84.50`; locks each model's own cache-read rate (0.05× / 0.025× / 0.05×) and counts a reply written as two lines (same `message.id`) once |
+| `agent-spend-haiku55` | Haiku 5.5 at 100k prompt (lower row) and 1M prompt (upper row) → `~$3.24`; locks the 100k prompt-size threshold |
+| `agent-spend-fast-geo` | Opus 5.5 with `usage.speed` fast (×2) + Sonnet 5.5 with `inference_geo` us (×1.1) → `~$61.60`; plus `⚡` from `fast_mode` |
 | `git-clean` | Clean repo → `✓` |
 | `git-dirty` | `↑1 ↓2 +1 ✎1 …1` (ahead/behind + staged/modified/untracked) |
 | `git-detached` | Detached HEAD → short SHA |

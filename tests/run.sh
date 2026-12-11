@@ -232,7 +232,15 @@ build_payload(){  # $1 fixture name -> final JSON on stdout
         tp="$(mk_agent_transcript_opus5)"
         base="$(printf '%s' "$base" | jq --arg tp "$tp" '.transcript_path=$tp')"
         ;;
-    *)             ws="$TMPROOT/$name"; mkdir -p "$ws" ;;
+    *)             ws="$TMPROOT/$name"; mkdir -p "$ws"
+        # A sibling <name>.agents.jsonl is copied in as that fixture's one subagent
+        # transcript, so a pricing case is two plain files, not a new mk_* function.
+        if [ -f "$FIXDIR/$name.agents.jsonl" ]; then
+          mkdir -p "$ws/session/subagents"
+          cp "$FIXDIR/$name.agents.jsonl" "$ws/session/subagents/agent-1.jsonl"
+          base="$(printf '%s' "$base" | jq --arg tp "$ws/session.jsonl" '.transcript_path=$tp')"
+        fi
+        ;;
   esac
   printf '%s' "$base" | jq --arg d "$ws" '.workspace.current_dir=$d'
 }

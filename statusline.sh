@@ -23,8 +23,10 @@ input="$(cat)"
 #   The delimiter is the ASCII unit separator (\x1f), NOT a tab: `read` treats
 #   tab as IFS-whitespace and would collapse consecutive empty fields, shifting
 #   every later column. \x1f is non-whitespace, so empty columns are preserved.
-#   Notes: .speed/.fast is fast mode (not in the documented schema — shown only
-#   if present); .transcript_path/.session_id locate this session's subagents.
+#   Notes: fast mode is the boolean .fast_mode. It must be tested with `== true`,
+#   not `//`, because jq's `//` treats false as missing. .speed/.fast are older
+#   undocumented spellings, still honored but only when they really say fast.
+#   .transcript_path/.session_id locate this session's subagents.
 IFS=$'\037' read -r \
   MODEL EFFORT DIR WT COST DUR_MS ADDED REMOVED \
   CTX_PCT IN_TOK CTX_SIZE FIVE_H SEVEN_D FIVE_RESET SEVEN_RESET \
@@ -44,7 +46,7 @@ IFS=$'\037' read -r \
       (.rate_limits.seven_day.used_percentage // ""),
       (.rate_limits.five_hour.resets_at // ""),
       (.rate_limits.seven_day.resets_at // ""),
-      (.speed // .fast // ""),
+      (if .fast_mode == true or .speed == "fast" or .fast == true then "fast" else "" end),
       (.transcript_path // ""),
       (.session_id // "") ] | map(tostring) | join("\u001f")' 2>/dev/null)
 
@@ -159,16 +161,30 @@ _stat_ms(){ stat -f '%m %z' "$@" 2>/dev/null || stat -c '%Y %s' "$@" 2>/dev/null
 # message.usage across them, priced per each line's own model (agents often run a
 # cheaper model than the main thread). Emits "<count> <cost_usd>".
 #
-# Rates below are per-MTok base input / output; cache is a multiple of base input
-# (5m write ×1.25, 1h write ×2, read ×0.1). This `rates()` table is the single
-# source of pricing — no other copy exists. Sync it with https://claude.com/pricing
-# when rates change and bump the date. Last synced: 2026-07-28.
+# Claude Code writes ONE API reply as several transcript lines (one per content
+# block: thinking, text, tool_use), and every one repeats the reply's full usage.
+# Summing lines would bill a reply two or three times, so lines are keyed by
+# message.id and each reply is priced once (the last line wins).
+#
+# Pricing lives in the `rates()` table below — the single source; no other copy
+# exists. Per MTok: bi = base input, bo = output, cr = cache-read multiple of bi
+# (0.1 on most models, 0.05 on Opus 5.5 / Sonnet 5.5, 0.025 on Fable / Mythos
+# 5.1+). Cache writes are bi ×1.25 (5m) and ×2 (1h) on every model. Fast mode
+# (usage.speed "fast") doubles every rate; usage.inference_geo "us" adds ×1.1.
+# Haiku 5.5 alone is priced by prompt size: a request whose prompt (input + cache
+# read + cache write) is over 100k tokens pays the higher row. Version suffixes
+# end in ($|[^0-9]) so a dated ID such as fable-5-2026xxxx can't match fable-5-2.
+# Sync with https://platform.claude.com/docs/en/about-claude/pricing and move
+# `pricing` to the sync date: it is part of the cache key, so a rate change
+# re-prices old transcripts instead of serving a stale cached total.
 # Parsing is gated by a cheap file signature + on-disk cache so a busy session
 # doesn't re-parse every render — steady state is one stat() per file.
 agent_spend(){ # $1 subagents dir  $2 cache file
   local dir="$1" cache="$2" sig cached_sig cached_val val n; local files
+  local pricing=2026-12-11   # last synced with the pricing page
   sig="$(_stat_ms "$dir"/*.jsonl 2>/dev/null | awk '{m=($1>m)?$1:m;s+=$2;n++}END{print n"-"m"-"s}')"
   case "$sig" in ''|0-*) printf '0 0'; return;; esac
+  sig="$pricing-$sig"
   if [ -r "$cache" ]; then IFS='|' read -r cached_sig cached_val < "$cache"; fi
   if [ "$sig" = "$cached_sig" ] && [ -n "$cached_val" ]; then printf '%s' "$cached_val"; return; fi
   # the sig guard above guarantees at least one .jsonl, so the glob never stays literal
@@ -176,26 +192,39 @@ agent_spend(){ # $1 subagents dir  $2 cache file
   val="$(
     for f in "${files[@]}"; do
       jq -rc 'select(.type=="assistant") | .message as $m | [
-          ($m.model // "unknown"),
+          ($m.id // ""), ($m.model // "unknown"),
           ($m.usage.input_tokens // 0), ($m.usage.output_tokens // 0),
           ($m.usage.cache_read_input_tokens // 0),
           ($m.usage.cache_creation.ephemeral_5m_input_tokens // 0),
           ($m.usage.cache_creation.ephemeral_1h_input_tokens // 0),
-          ($m.usage.cache_creation_input_tokens // 0)] | @tsv' "$f" 2>/dev/null
+          ($m.usage.cache_creation_input_tokens // 0),
+          ($m.usage.speed // ""), ($m.usage.inference_geo // "")] | @tsv' "$f" 2>/dev/null
     done | awk -F'\t' -v n="$n" '
-      function rates(mo){
-        if(mo ~ /haiku-3/){bi=0.8;bo=4}
-        else if(mo ~ /haiku/){bi=1;bo=5}
-        else if(mo ~ /fable|mythos/){bi=10;bo=50}
-        else if(mo ~ /opus-(4-(5|6|7|8)|5)/){bi=5;bo=25}  # Opus 4.5-4.8 + Opus 5
-        else if(mo ~ /opus/){bi=15;bo=75}          # Opus 4.1 and earlier
-        else if(mo ~ /sonnet-5/){bi=2;bo=10}       # intro pricing thru 2026-08-31
-        else if(mo ~ /sonnet/){bi=3;bo=15}
-        else {bi=3;bo=15} }
-      { mo=$1;inp=$2;out=$3;cr=$4;c5=$5;c1=$6;cctot=$7
-        if(c5==0 && c1==0) c5=cctot               # fallback: treat unknown cache as 5m
-        rates(mo); tot+=(inp*bi+cr*bi*0.1+c5*bi*1.25+c1*bi*2+out*bo)/1e6 }
-      END{ printf "%d %.2f", n+0, tot+0 }'
+      function rates(mo, prompt){
+        cr=0.1
+        if(mo ~ /haiku-5-5($|[^0-9])/){ if(prompt>100000){bi=0.5;bo=2.5} else {bi=0.1;bo=0.5} }
+        else if(mo ~ /3-5-haiku/){bi=0.8;bo=4}                      # Haiku 3.5 (retired)
+        else if(mo ~ /3-haiku/){bi=0.25;bo=1.25}                    # Haiku 3 (retired)
+        else if(mo ~ /haiku/){bi=1;bo=5}                            # Haiku 4.5
+        else if(mo ~ /(fable|mythos)-5-2($|[^0-9])/){bi=8;bo=40;cr=0.025}
+        else if(mo ~ /(fable|mythos)-5-1($|[^0-9])/){bi=10;bo=50;cr=0.025}
+        else if(mo ~ /fable|mythos/){bi=10;bo=50}                   # Fable / Mythos 5
+        else if(mo ~ /opus-5-5($|[^0-9])/){bi=4;bo=20;cr=0.05}
+        else if(mo ~ /opus-(4-(5|6|7|8)|5)/){bi=5;bo=25}            # Opus 4.5-4.8 + Opus 5
+        else if(mo ~ /opus/){bi=15;bo=75}                           # Opus 4.1 and earlier
+        else if(mo ~ /sonnet-5-5($|[^0-9])/){bi=2;bo=10;cr=0.05}
+        else if(mo ~ /sonnet-5/){bi=2;bo=10}                        # Sonnet 5
+        else {bi=3;bo=15} }                                         # Sonnet 4.x + unknown
+      { k=($1!="") ? $1 : "line" NR; row[k]=$0 }
+      END{
+        for(k in row){
+          split(row[k], f, "\t")
+          mo=f[2]; inp=f[3]; out=f[4]; rd=f[5]; c5=f[6]; c1=f[7]; cctot=f[8]
+          if(c5==0 && c1==0) c5=cctot             # fallback: treat unknown cache as 5m
+          rates(mo, inp+rd+c5+c1)
+          mul=1; if(f[9]=="fast") mul*=2; if(f[10]=="us") mul*=1.1
+          tot+=mul*(inp*bi+rd*bi*cr+c5*bi*1.25+c1*bi*2+out*bo)/1e6 }
+        printf "%d %.2f", n+0, tot+0 }'
   )"
   [ -z "$val" ] && val="0 0"
   mkdir -p "$(dirname "$cache")" 2>/dev/null

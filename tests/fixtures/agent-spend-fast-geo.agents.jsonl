@@ -1,0 +1,2 @@
+{"type":"assistant","message":{"id":"msg_fast","model":"claude-opus-5-5","usage":{"input_tokens":1000000,"output_tokens":1000000,"cache_read_input_tokens":1000000,"speed":"fast"}}}
+{"type":"assistant","message":{"id":"msg_us","model":"claude-sonnet-5-5","usage":{"input_tokens":1000000,"output_tokens":1000000,"inference_geo":"us"}}}

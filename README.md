@@ -20,7 +20,7 @@
 Claude Code streams live session state to your statusline command as JSON on every render. This script renders it — the numbers the app itself reports, read straight from that payload instead of scraped from log files. MountainLabs.ai palette; identity on top, telemetry below.
 
 ```
- Opus 4.8 ∞·high ▲    my-project    main ↓6
+ Opus 5.5·high ▲    my-project    main ↓6
 ctx ███░░░░░░░ 68k/1.0M   5h █░░░ 6% (2h13m)   wk █░░░ 1% (3d11h)   ~$2.62 ·$0.63/h   agt 3·~$1.94 (46%)   +5   4m 9s
 ```
 
@@ -92,7 +92,7 @@ Runs on **macOS** and **Linux**, in any terminal. Set the terminal font to the i
 
 | Piece | Example | Notes |
 |---|---|---|
-| Model + effort | `Opus 4.8 ∞·high ▲` | `∞` = 1M-context model. Effort: `high ▲` · `xhigh ▲▲` · `max ◆◆◆`; `low`/`medium` show nothing. |
+| Model + effort | `Opus 5.5·high ▲` | `∞` appears when the model name carries a `(1M context)` suffix (an opt-in 1M window; models that are 1M by default show none). `⚡` = fast mode on. Effort: `high ▲` · `xhigh ▲▲` · `max ◆◆◆`; `low`/`medium` show nothing. |
 | Folder | `my-project` | Current directory name. |
 | Branch | `main` | Short SHA when in detached HEAD. |
 | Worktree | `my-project` | Fork glyph + parent repo — shown only inside a linked git worktree. |
@@ -170,7 +170,7 @@ See [`examples/statusline.conf`](examples/statusline.conf) for the full list wit
 defaults.
 
 > [!TIP]
-> The documented payload doesn't expose a fast-mode field, so the `⚡` flag stays hidden until it appears. To show **thinking on/off** instead, read `.thinking.enabled` near the `FAST=` line and append a glyph to `model_txt` the way the effort flair does.
+> The `⚡` flag follows the payload's `fast_mode` field. To also show **thinking on/off**, read `.thinking.enabled` near the `FAST=` line and append a glyph to `model_txt` the way the effort flair does.
 
 ---
 
@@ -194,7 +194,7 @@ A **project** `.claude/settings.json` with its own `statusLine` (e.g. `ccusage`)
 | 5h / weekly gauges missing | Expected on pay-as-you-go API billing — those fields come with Pro/Max plans. |
 | Cost looks off | Update the Claude Code CLI; the estimate tracks the pricing the installed version knows. |
 | `agt` segment missing | Expected until the session spawns a Task/Agent subagent. Older CLIs that inline subagent turns (no `subagents/` dir) won't populate it. |
-| `agt` cost looks off | Its per-model rates are a local estimate — sync the `agent_spend` pricing block with [claude.com/pricing](https://claude.com/pricing). |
+| `agt` cost looks off | Its per-model rates are a local estimate — sync the `agent_spend` pricing block with the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing). |
 | Bar is blank or errors | Run it by hand: `echo '{}' \| ~/.claude/statusline.sh` (needs `jq`). |
 | A project shows a different bar | Settings precedence — see above. |
 
@@ -224,9 +224,9 @@ Copy it to `~/.config/ghostty/config` and reload with `Cmd+Shift+,`.
 
 ## How it works
 
-Claude Code invokes your `statusLine.command` on every render and pipes it a JSON object of session state on **stdin**. This script reads it with `jq`, formats two lines of ANSI-colored text, and prints them. Fields used: `model`, `workspace.current_dir`, `context_window.*`, `cost.*`, `rate_limits.*`, plus `transcript_path` and `session_id` for agent spend. Git state comes from `git` run against the workspace directory, which is what makes branch and worktree detection accurate regardless of the payload.
+Claude Code invokes your `statusLine.command` on every render and pipes it a JSON object of session state on **stdin**. This script reads it with `jq`, formats two lines of ANSI-colored text, and prints them. Fields used: `model`, `effort.level`, `fast_mode`, `workspace.current_dir`, `context_window.*`, `cost.*`, `rate_limits.*`, plus `transcript_path` and `session_id` for agent spend. Git state comes from `git` run against the workspace directory, which is what makes branch and worktree detection accurate regardless of the payload.
 
-**Agent spend** is the one piece not on stdin. Each Task/Agent subagent runs in its own context window and gets its own transcript at `<transcript_path minus .jsonl>/subagents/agent-*.jsonl`. Every assistant line there carries a `message.usage` block (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`) and its own `message.model` — subagents frequently run a cheaper model than the main thread, so each line is priced by its own model. The parse is gated by a cheap `count-mtime-size` signature written to `${XDG_CACHE_HOME:-~/.cache}/mountainlabs-statusline/`, so a busy session re-parses only when a subagent transcript actually changes; steady state is one `stat()` per file. Pricing multipliers live in the `agent_spend` function — update them from [claude.com/pricing](https://claude.com/pricing) when rates change.
+**Agent spend** is the one piece not on stdin. Each Task/Agent subagent runs in its own context window and gets its own transcript at `<transcript_path minus .jsonl>/subagents/agent-*.jsonl`. Every assistant line there carries a `message.usage` block (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`) and its own `message.model` — subagents frequently run a cheaper model than the main thread, so each reply is priced by its own model. Claude Code writes one API reply as several lines (one per content block), each repeating the full `usage`, so lines are grouped by `message.id` and each reply is counted once. Rates follow each model's own cache-read price, Haiku 5.5's prompt-size tiers, fast mode (`usage.speed`) and US-only inference (`usage.inference_geo`). The parse is gated by a cheap `count-mtime-size` signature written to `${XDG_CACHE_HOME:-~/.cache}/mountainlabs-statusline/`, so a busy session re-parses only when a subagent transcript actually changes; steady state is one `stat()` per file. Pricing lives in the `rates()` table inside `agent_spend` — update it from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) when rates change, and move its `pricing` date so cached totals are re-priced.
 
 See the [statusline docs](https://code.claude.com/docs/en/statusline) for the full schema.
 
