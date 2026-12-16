@@ -6,7 +6,7 @@ commit, then tag.
 
 ## Steps
 
-1. **Bump the version** in the `statusline.sh` header (the `vX.Y.Z` on line 3).
+1. **Bump the version** in the provider serverInfo and the `statusline.sh` header (the `vX.Y.Z` on line 3).
 2. **Update `CHANGELOG.md`** — rename `## [Unreleased]` to `## [X.Y.Z] — YYYY-MM-DD`, and
    change its link line to
    `[X.Y.Z]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/vX.Y.Z`.
@@ -14,8 +14,8 @@ commit, then tag.
 3. **Regenerate `checksums.txt`** so it matches the script you're about to tag:
 
    ```sh
-   shasum -a 256 statusline.sh > checksums.txt   # macOS/BSD
-   # or: sha256sum statusline.sh > checksums.txt  # GNU/Linux
+   shasum -a 256 statusline.sh codex_statusline.py > checksums.txt   # macOS/BSD
+   # or: sha256sum statusline.sh codex_statusline.py > checksums.txt  # GNU/Linux
    ```
 
 4. **Bump the installer default** — set `REF` in `install.sh` to the new tag
@@ -24,9 +24,9 @@ commit, then tag.
    `NO ROW` model is new: add its row to `rates()` in `statusline.sh` from the
    [pricing page](https://platform.claude.com/docs/en/about-claude/pricing), move the
    `pricing` date, and add a fixture for it.
-6. Update both pinned installer links in the README. Follow the Codex capture
-   instructions in CONTRIBUTING.md if the preset changed. Verify with
-   `tests/run.sh && tests/lint.sh && bash tests/codex.sh`.
+6. Review the README install commands and version references. Follow the Codex capture
+   instructions in CONTRIBUTING.md if the preset or provider changed. Verify with
+   `tests/run.sh && tests/lint.sh && bash tests/codex.sh && bash tests/claude.sh && python3 -B -m unittest discover -s tests`.
 7. **Commit, then tag** the same commit:
 
    ```sh

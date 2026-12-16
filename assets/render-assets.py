@@ -2,7 +2,7 @@
 """Draw the README pictures from what they show, so they can't go stale.
 
   assets/overview.svg       Claude output and native Codex terminal output
-  assets/codex.svg          prompt and footer from assets/codex-terminal.json
+  assets/codex.svg          prompt and footer from assets/codex-mountainlabs.json
   assets/preview.svg        the statusline's real output for the readme-preview
                             fixture (tests/run.sh --raw readme-preview)
   assets/ghostty-theme.svg  the colors in examples/ghostty.config
@@ -14,6 +14,7 @@
 tests/run.sh runs --check as the readme-images test. The pictures were drawn by
 hand until v1.4.0 and still showed Opus 4.8 five months later.
 """
+import hashlib
 import json
 import os
 import re
@@ -179,14 +180,20 @@ def render_preview(lines):
     return "\n".join(svg) + "\n"
 
 
-def codex_capture():
-    with open(os.path.join(ROOT, "assets", "codex-terminal.json"), encoding="utf-8") as f:
+def codex_capture(mode):
+    with open(os.path.join(ROOT, "assets", f"codex-{mode}.json"), encoding="utf-8") as f:
         capture = json.load(f)
     preset = subprocess.check_output(
         ["bash", os.path.join(ROOT, "install.sh"), "--codex", "--print"], text=True,
     )
     if capture["preset"] != json.loads(preset.split("=", 1)[1]):
         sys.exit("Codex preset changed. Run assets/capture-codex.py before rendering.")
+    if capture["mode"] != mode:
+        sys.exit("Wrong Codex capture mode")
+    if mode != "essential":
+        with open(os.path.join(ROOT, "codex_statusline.py"), "rb") as provider:
+            if capture["provider_sha256"] != hashlib.sha256(provider.read()).hexdigest():
+                sys.exit(f"Provider changed. Refresh assets/capture-codex.py {mode}")
     return capture
 
 
@@ -210,12 +217,12 @@ def draw_codex(capture, top, left):
 
 
 def render_codex(capture):
-    svg = window(1220, 196, capture["version"], "#cec6ba", "#aed4b1")
+    svg = window(68 + 9 * len(capture["rows"][0][0][2]), 196, capture["version"] + " · " + capture["mode"], "#cec6ba", "#aed4b1")
     return "\n".join(svg + draw_codex(capture, 72, 34) + ["</svg>"]) + "\n"
 
 
 def render_overview(lines, capture):
-    width = max(1240, 88 + 9 * max(sum(c[3] for c in cells(line)) for line in lines))
+    width = max(88 + 9 * len(capture["rows"][0][0][2]), 88 + 9 * max(sum(c[3] for c in cells(line)) for line in lines))
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 428" font-family="{FONT}">',
         '  <title>MountainLabs Statusline for Claude Code and Codex CLI</title>',
@@ -320,7 +327,7 @@ def main():
     check = "--check" in sys.argv[1:]
     lines = statusline_output()
     readme_now = open(README, encoding="utf-8").read()
-    capture = codex_capture()
+    capture = codex_capture("mountainlabs")
     wanted = {
         PREVIEW: render_preview(lines),
         os.path.join(ROOT, "assets", "overview.svg"): render_overview(lines, capture),
@@ -328,6 +335,8 @@ def main():
         SWATCH: render_swatch(),
         README: render_readme(readme_now, lines),
     }
+    for mode in ("essential","diagnostic","compact"):
+        wanted[os.path.join(ROOT,"assets",f"codex-{mode}.svg")] = render_codex(codex_capture(mode))
     stale = []
     for path, content in wanted.items():
         now = open(path, encoding="utf-8").read() if os.path.exists(path) else None

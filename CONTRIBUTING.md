@@ -77,13 +77,19 @@ the full style note.
 Run these commands with Codex CLI on your PATH (v0.178.0 for the initial capture).
 
 ```sh
-uv run --no-project --with pyte==0.8.2 assets/capture-codex.py
+shasum -a 256 statusline.sh codex_statusline.py > checksums.txt
+for mode in essential compact mountainlabs diagnostic; do
+  uv run --no-project --with pyte==0.8.2 assets/capture-codex.py "$mode"
+done
 python3 assets/render-assets.py
 python3 assets/render-assets.py --check
 ```
 
 The capture uses a temporary home and Git repository, a loopback Responses fixture,
-and a 128×24 pseudo-terminal. Review the printed screen against `assets/codex.svg`
-and `assets/overview.svg`. Commit the foreground runs in `assets/codex-terminal.json`
-with both SVGs. CI replays those runs and checks the preset against the installer.
-Refresh the README alt text if the visible values change.
+and a pseudo-terminal at 80, 128, 152 or 200 columns. Review the screen against
+the corresponding SVG and overview. Commit each `assets/codex-<mode>.json` with
+the generated SVGs. CI checks the preset and custom provider hashes against those
+captures. Refresh the README alt text when visible values change.
+
+Run `python3 -B -m unittest discover -s tests`, `bash tests/claude.sh` and
+`bash tests/codex.sh` in addition to the shell fixtures and lint checks.

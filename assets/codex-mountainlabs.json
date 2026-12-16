@@ -1,0 +1,162 @@
+{
+  "version": "codex-cli 0.178.0",
+  "mode": "mountainlabs",
+  "provider_sha256": "d4e2f542450a56eb6027c07ba6080a7068fa07e78841e3eecd7e3d040b190162",
+  "preset": [
+    "model-with-reasoning",
+    "current-dir",
+    "git-branch",
+    "context-used",
+    "five-hour-limit",
+    "weekly-limit",
+    "estimated-thread-cost",
+    "branch-changes"
+  ],
+  "rows": [
+    [
+      [
+        "808080",
+        false,
+        "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+      ]
+    ],
+    [
+      [
+        "default",
+        true,
+        "›"
+      ],
+      [
+        "default",
+        false,
+        " Ask Codex to do anything"
+      ]
+    ],
+    [
+      [
+        "808080",
+        false,
+        "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+      ]
+    ],
+    [
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "96b4cd",
+        false,
+        "▲ GPT-6.1-Sol high"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "96c8a5",
+        false,
+        "ctx █░░░░░ 11% 64.1k/475k"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "96c8a5",
+        false,
+        "5h █░░░ 23%"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "96c8a5",
+        false,
+        "wk ██░░ 41%"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "96b4cd",
+        false,
+        "● ready"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "f2f2f2",
+        false,
+        "my-project"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "96c8a5",
+        false,
+        "⑂ feature/footer ✓"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "9e9e96",
+        false,
+        "5h ↻2h13m"
+      ],
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "9e9e96",
+        false,
+        "wk ↻3d11h"
+      ]
+    ],
+    [
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "default",
+        true,
+        "←"
+      ],
+      [
+        "default",
+        false,
+        " for agents · "
+      ],
+      [
+        "default",
+        true,
+        "?"
+      ],
+      [
+        "default",
+        false,
+        " for shortcuts"
+      ]
+    ]
+  ]
+}

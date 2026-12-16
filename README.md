@@ -12,9 +12,9 @@
 [![Made for Claude Code](https://img.shields.io/badge/made%20for-Claude%20Code-495b6c.svg)](https://claude.com/claude-code)
 [![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/ClearMountainDigital/mountainlabs-statusline?utm_source=oss&utm_medium=github&utm_campaign=ClearMountainDigital%2Fmountainlabs-statusline&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)](https://coderabbit.ai)
 
-![Claude Code’s two-line statusline and the native Codex CLI footer showing model, directory, context usage, and remaining limits](assets/overview.svg)
+![Claude Code’s two-line statusline and the custom Codex CLI footer showing usage and reset countdowns](assets/overview.svg)
 
-[Install Codex CLI preset](#codex-cli) · [Install Claude Code statusline](#install) · [Ghostty theme](#bonus--mountainlabs-ghostty-theme) · [Releases](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases)
+[Install Codex CLI footer](#codex-cli) · [Install Claude Code statusline](#install) · [Ghostty theme](#bonus--mountainlabs-ghostty-theme) · [Releases](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases)
 
 </div>
 
@@ -22,25 +22,55 @@
 
 ## Codex CLI
 
-Install the native footer preset, then restart Codex CLI.
+This branch contains the **v2 development preview**. The [stable release](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.5.0) remains available. Run these commands from the v2 checkout, then restart Codex.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/v1.5.0/install.sh | bash -s -- --codex
+./install.sh --codex mountainlabs
 ```
 
-From a clone, use `./install.sh --codex`. Run `./install.sh --codex --print` to preview the TOML without writing any files.
+**MountainLabs** shows model and effort, context, five-hour and weekly limits, agent activity, cost when available, folder, Git status and reset countdowns. Percentages show **usage**. Codex supplies the context percentage and token counts separately, so the displayed percentage can differ from the raw token ratio.
 
-[![Codex CLI 0.178.0 showing GPT-6.1-Sol high, 11% context used, 77% left over five hours and 59% left for the week](assets/codex.svg)](assets/codex.svg)
+[![MountainLabs footer rendered in Codex with gauges, agent state, Git and reset times](assets/codex.svg)](assets/codex.svg)
 
-The [capture script](assets/capture-codex.py) runs Codex CLI in a 128-column terminal with a local test response. Codex renders the prompt, colors, and footer. The percentages come from test data. **Context shows usage. The five-hour and weekly limits show what remains.**
+### Choose a layout
 
-The preset also requests the Git branch, committed changes relative to the default branch, and estimated thread cost for eligible enterprise threads. Codex hides unavailable fields. Use `/statusline` to reorder or trim the [built-in items](https://github.com/openai/codex/blob/main/codex-rs/tui/src/bottom_pane/status_line_setup.rs) for a narrow terminal.
+| Mode | Command | Best fit |
+|---|---|---|
+| MountainLabs | `./install.sh --codex mountainlabs` | Full gauges and Git. Shown at 152 columns. |
+| Compact | `./install.sh --codex compact` | Split panes and laptops. Shown at 80 columns. |
+| Diagnostic | `./install.sh --codex diagnostic` | Permission profile, approvals, provider, cumulative input, output and cache reads. Shown at 200 columns. |
+| Essential | `./install.sh --codex` | Codex’s built-in footer. Shown at 128 columns. No provider process. |
 
-Codex runs no MountainLabs script during a session. The custom palette, bars, working-tree counts, and agent spend in the next section are specific to Claude Code.
+Codex 0.178.0 clips the right side of long footers. The custom provider receives no terminal width. Choose Compact if fields disappear. Essential follows Codex’s own labels for **remaining** limits. Use `/statusline` to edit its fields.
 
-**Automatic setup** uses Python 3 with `tomlkit` or [uv](https://docs.astral.sh/uv/) to fetch it in an isolated environment. It replaces only [`tui.status_line`](https://developers.openai.com/codex/config-reference/#configtoml) in `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). When changing an existing file, it prints the path of a private backup. Repeating the same install leaves the file untouched.
+![Compact at 80 columns](assets/codex-compact.svg)
 
-**Manual setup** requires no Python. Copy the output of `--codex --print` into your config. If you already have a `[tui]` section, add or replace just the `status_line` entry inside it. To undo, remove that entry or restore its previous value from the backup, then restart Codex.
+<details>
+<summary>See Diagnostic and Essential</summary>
+
+![Diagnostic with permission profile, approval policy, provider and token counters](assets/codex-diagnostic.svg)
+
+![Essential showing the built-in Codex fields and remaining allowances](assets/codex-essential.svg)
+
+</details>
+
+### What the installer changes
+
+Automatic installation needs Python 3 with `tomlkit` or [uv](https://docs.astral.sh/uv/) to fetch it. Custom modes also need Python 3.9+ on the Codex host and a CLI with [statusline providers](https://github.com/openai/codex/blob/main/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md) enabled. The previews use Codex CLI 0.178.0 with a [local test response](assets/capture-codex.py). Git is optional for Codex.
+
+- The installer backs up changed `config.toml` files in `$CODEX_HOME` (default `~/.codex`). It records managed settings in `mountainlabs-statusline.json` for removal. It leaves unrelated configuration alone.
+- A custom mode installs `mountainlabs-statusline.py` there, registers a local stdio MCP server and selects its footer. Codex sends the displayed thread’s status snapshot. The provider reads local Git state and literal palette settings. It makes no network requests and reads no transcripts. Switching to Essential removes the managed server and script.
+- Add `--title` after a mode to request a spinner, project, Git branch and task progress in the terminal title when available. Reinstall without that flag to restore the prior title setting.
+- Run the same command again to upgrade. Use `./install.sh --codex remove` to restore the previous managed values. A later manual change to a field survives removal. Restart Codex after changes.
+- For manual Essential setup, `./install.sh --codex --print` prints TOML without writing files. Merge its entry into your existing `[tui]` section and select the default provider in `/statusline`.
+
+### Reading the custom footer
+
+`↑ ↓ + ✎ … !` count commits ahead and behind, staged, modified, untracked and conflicted files. Git refreshes at most once every three seconds for the current folder. Missing Git or a slow repository can hide that segment. Elevated access and disabled approval prompts get a separate warning.
+
+A reset arrow shows time until the reported reset. MountainLabs and Diagnostic add a rough **~full in** estimate only when the observed pace would exhaust an allowance before reset. It requires at least five minutes of readings and two percentage points of growth. A falling percentage, a different reset or a gap over two minutes restarts the calculation. History stays in memory. Your other sessions can affect account usage.
+
+Custom modes share the [configuration file](examples/statusline.conf) with Claude Code. Codex reads literal values for `SAGE`, `RUST`, `RED`, `SKY`, `CREAM`, `DIM`, `CTX_WARN_PCT` and `CTX_DANGER_PCT` on startup. The default color transitions are 70% and 90%.
 
 ## Claude Code
 
@@ -50,12 +80,20 @@ Claude Code streams live session state to your statusline command as JSON on eve
 
 <!-- preview-text:begin (generated by assets/render-assets.py) -->
 ```
- Opus 5.5·high ▲    my-project    main ↑1 ↓2 +1 ✎1 …1
-ctx █░░░░░░░░░ 68k/1.0M   5h █░░░ 23% (2h13m)   wk ██░░ 41% (3d11h)   ~$4.18 ·$3.46/h   agt 3·~$1.47 (35%)   +148 −23   72m 30s
+ Opus 5.5·high ▲ thinking    my-project    main ↑1 ↓2 +1 ✎1 …1 PR#48 approved
+ctx █░░░░░░░░░ 68k/1.0M   5h █░░░ 23% (2h13m)   wk ██░░ 41% (3d11h)   ~$4.18 ·$3.46/h   agt 3·~$1.47 (35%)   +148 −23   72m 30s  cache warm 91% hit
 ```
 <!-- preview-text:end -->
 
 ---
+
+### Claude layouts
+
+Set `ML_LAYOUT` in the [configuration file](examples/statusline.conf). The default `auto` selects `compact` below 140 reported columns and otherwise uses `full`. Set it explicitly when the terminal width is unavailable.
+
+- **Compact** keeps model, folder, a shortened branch, PR or MR number, usage percentages and cost. It skips agent transcript processing.
+- **Full** adds gauges, Git details, review state, thinking and agent labels, and cache hit ratio. All layouts show budget use and warm or cold cache state when reported.
+- **Diagnostic** adds cache misses, the last reported cause, API time and Claude’s reported context percentage. That percentage can use the [auto-compaction window](https://code.claude.com/docs/en/statusline#context-window-fields). The MountainLabs gauge always uses the full model window.
 
 ## Features
 
@@ -65,7 +103,7 @@ ctx █░░░░░░░░░ 68k/1.0M   5h █░░░ 23% (2h13m)   wk �
 - **Git** — branch (or short SHA when detached), a **worktree marker** detected from git, and `↑ahead ↓behind +staged ✎modified …untracked`. A clean repo shows a single `✓`.
 
 **Line 2 — telemetry** (green → rust → red ramp)
-- **Context** — a bar scaled to the full context window plus `used / total` tokens. The color is a **gradient keyed on absolute tokens, not % of window**: pure green through the ~100k "smart zone," then each cell warms green → rust → red as it reaches into the "dumb zone," hitting full red by 400k. On a 1M window this is the point — 600k tokens is only 60% (looks fine on a percentage bar) but is deep in degraded territory, and the gradient shows it.
+- **Context** shows input tokens, including cache reads and writes, against the full window. Green through 100k and red by 400k are configurable visual cues. They do not predict a model’s accuracy.
 - **Usage caps** — rolling **5-hour** and **weekly** limits, each with a reset countdown in parentheses (Pro/Max plans; hidden on pay-as-you-go API billing).
 - **Cost** — the model-aware session estimate, colored by size, with a `·$/h` burn rate.
 - **Agent spend** — cost of Task/Agent **subagents** this session (`agt 3·~$1.94 (46%)`): subagent count, their summed cost, and the share of total spend they account for. Subagents run in their own context window, so this money never shows up in the context gauge — this segment is what explains a climbing bill next to a flat `ctx`. Appears only when the session has spawned subagents.
@@ -81,19 +119,13 @@ ctx █░░░░░░░░░ 68k/1.0M   5h █░░░ 23% (2h13m)   wk �
 
 The default installer targets Claude Code. For Codex CLI, use [the instructions above](#codex-cli).
 
-**One-liner** — downloads the script, wires up `settings.json`, backs up anything it replaces:
+From this checkout, run the installer and restart Claude Code.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/v1.5.0/install.sh | bash
+./install.sh --claude
 ```
 
-**From a clone:**
-
-```sh
-git clone https://github.com/ClearMountainDigital/mountainlabs-statusline.git
-cd mountainlabs-statusline
-./install.sh
-```
+The installer verifies the local renderer before replacing it, saves changed settings to a private backup and records the previous status line for removal. A v1 installation that already points to the same script path is upgraded in place. Keep your original v1 backup if you need to restore pre-v1 settings.
 
 **Manual:**
 
@@ -135,7 +167,7 @@ Runs on **macOS** and **Linux**, in any terminal. Set the terminal font to the i
 
 | Piece | Example | Notes |
 |---|---|---|
-| Context | `ctx ███░░░░░░░ 68k/1.0M` | Bar scaled to the full window; colored by an **absolute-token gradient** (green ≤100k, ramping to red by 400k), so it flags the "dumb zone" even when % of window is low. Shows `ctx —` until the CLI reports usage. |
+| Context | `ctx ███░░░░░░░ 68k/1.0M` | Bar scaled to the full window; colored by an **absolute-token gradient** (green ≤100k, ramping to red by 400k), with configurable thresholds. Shows `ctx —` until the CLI reports usage. |
 | 5h / weekly caps | `5h ░░░░ 6% (2h13m)` | Usage against your rolling caps + time to reset. Pro/Max only. |
 | Cost | `~$2.62 ·$0.63/h` | Model-aware estimate (`~` = estimate) + burn rate. |
 | Agent spend | `agt 3·~$1.94 (46%)` | Subagent count · their summed cost · % of session spend. Priced per each subagent's own model. Hidden until the session spawns a subagent. |
@@ -235,17 +267,14 @@ A **project** `.claude/settings.json` with its own `statusLine` (e.g. `ccusage`)
 
 ## Uninstall
 
-For Codex CLI, remove `status_line` from `[tui]` or restore its previous value, then restart Codex.
-
-For Claude Code, use the following commands if you have a backup.
+Run the matching command from this checkout and restart that CLI.
 
 ```sh
-# restore the settings.json the installer backed up
-cp ~/.claude/settings.json.bak-statusline ~/.claude/settings.json
-
-# remove the script
-rm ~/.claude/statusline.sh
+./install.sh --codex remove
+./install.sh --claude remove
 ```
+
+These commands apply to managed v2 installs. For manual installations, restore your previous footer setting and remove only the script you copied.
 
 ---
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# MountainLabs — Claude Code statusline          v1.5.0 · MIT · MountainLabs.ai
+# MountainLabs — Claude Code statusline          v2.0.0-dev · MIT · MountainLabs.ai
 # https://github.com/ClearMountainDigital/mountainlabs-statusline
 #
 # A two-line live dashboard rendered above the Claude Code prompt:
@@ -15,7 +15,7 @@
 set -o pipefail
 input="$(cat)"
 # ------------------------------------------------------------------ data ----
-# One jq pass reads every field as a single delimited row (18 columns, fixed
+# One jq pass reads every field as a single delimited row (fixed
 # order) instead of forking jq once per field. The `// ""` / `// 0` / literal
 # defaults preserve the same graceful fallbacks the per-field reads had (an
 # absent field reads empty/zero). If jq is missing or the input is unparseable,
@@ -30,7 +30,7 @@ input="$(cat)"
 IFS=$'\037' read -r \
   MODEL EFFORT DIR WT COST DUR_MS ADDED REMOVED \
   CTX_PCT IN_TOK CTX_SIZE FIVE_H SEVEN_D FIVE_RESET SEVEN_RESET \
-  FAST TRANSCRIPT SESSION < <(printf '%s' "$input" | jq -r '
+  FAST TRANSCRIPT SESSION PR REVIEW THINKING AGENT CACHE HIT MISSES CAUSE BUDGET API_MS < <(printf '%s' "$input" | jq -r '
     [ (.model.display_name // "Claude"),
       (.effort.level // ""),
       (.workspace.current_dir // .cwd // ""),
@@ -48,7 +48,17 @@ IFS=$'\037' read -r \
       (.rate_limits.seven_day.resets_at // ""),
       (if .fast_mode == true or .speed == "fast" or .fast == true then "fast" else "" end),
       (.transcript_path // ""),
-      (.session_id // "") ] | map(tostring) | join("\u001f")' 2>/dev/null)
+      (.session_id // ""),
+      (if .pr.number then (if .pr.kind=="mr" then "MR" else "PR" end)+"#"+(.pr.number|tostring) else "" end),
+      (.pr.review_state // ""),
+      (if .thinking.enabled == true then "thinking" else "" end),
+      (.agent.name // "" | .[0:24]),
+      (if .prompt_cache.caching_observed then (if .prompt_cache.warm then "warm" else "cold" end) else "" end),
+      (if .prompt_cache.hit_ratio != null then (.prompt_cache.hit_ratio * 100 | round) else "" end),
+      (.prompt_cache.misses // ""),
+      (.prompt_cache.last_miss_cause // "" | if type=="string" then .[0:32] else "" end),
+      (.rate_limits.spend_limit.used_percentage // ""),
+      (.cost.total_api_duration_ms // "") ] | map(tostring | gsub("[[:cntrl:]]"; "")) | join("\u001f")' 2>/dev/null)
 
 # detect + strip a "(1M context)" suffix; mark it so line 1 shows a compact ∞ glyph
 HAS_1M=""; case "$MODEL" in *"(1M context)"*) HAS_1M=1; MODEL="${MODEL/ (1M context)/}";; esac
@@ -70,7 +80,7 @@ if [ -r "$_ml_config" ]; then
   # (env > file). printf %q keeps values re-eval-safe; only env-set names are
   # captured, so with no env overrides this builds nothing and the eval is skipped.
   _ml_snap=""
-  for _v in CTX_WARN_PCT CTX_DANGER_PCT CTX_GOOD_TOK CTX_RED_TOK COST_WARN COST_DANGER \
+  for _v in ML_LAYOUT CTX_WARN_PCT CTX_DANGER_PCT CTX_GOOD_TOK CTX_RED_TOK COST_WARN COST_DANGER \
             CREAM FOREST RUST STONE SLATE RED SAGE DIM SKY AMBER TRACK \
             EFFORT_HIGH EFFORT_XHIGH EFFORT_MAX; do
     [ -n "${!_v+x}" ] && _ml_snap+="$(printf '%s=%q; ' "$_v" "${!_v}")"
@@ -83,6 +93,14 @@ fi
 # -------------------------------------------------------------- tunables ----
 # Defaults only — each is overridable via env var or the config file above.
 # The 5h/weekly cap bars flip in three zones, as % of the cap:
+: "${ML_LAYOUT:=auto}"
+# Claude reserves four columns. No reported width keeps the full renderer.
+if [ "$ML_LAYOUT" = auto ]; then
+  case "${COLUMNS:-}" in
+    ""|*[!0-9]*) ML_LAYOUT=full ;;
+    *) if [ "$COLUMNS" -lt 140 ]; then ML_LAYOUT=compact; else ML_LAYOUT=full; fi ;;
+  esac
+fi
 : "${CTX_WARN_PCT:=70}"     # caps: sage -> rust at this % of the cap
 : "${CTX_DANGER_PCT:=90}"   # caps: rust -> red  at this %
 # The context bar is a smooth gradient keyed on ABSOLUTE tokens (not % of window):
@@ -345,6 +363,24 @@ if [ -n "$DIR" ] && git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1; then
   fi
 fi
 
+if [ "$ML_LAYOUT" = compact ]; then
+  dir_txt="${DIR##*/}"
+  dir_txt="${dir_txt:0:16}"
+  [ -z "$git_txt" ] || git_txt="${GBR} ${BRANCH:0:16}"
+else
+  [ -z "$THINKING" ] || model_txt+=" ${FG_SKY}thinking${FG_CREAM}"
+  [ -z "$AGENT" ] || model_txt+=" ·$AGENT"
+fi
+if [ -n "$PR" ]; then
+  review_color="$FG_SKY"
+  case "$REVIEW" in
+    approved) review_color="$FG_SAGE" ;;
+    changes_requested) review_color="$FG_RED" ;;
+  esac
+  git_txt+=" ${review_color}$PR"
+  if [ "$ML_LAYOUT" != compact ] && [ -n "$REVIEW" ]; then git_txt+=" ${REVIEW//_/ }"; fi
+fi
+
 seg_txt=("$model_txt" "$dir_txt"); seg_bg=("$SLATE" "$STONE")
 if [ -n "$git_txt" ]; then seg_txt+=("$git_txt"); seg_bg+=("$FOREST"); fi
 
@@ -361,7 +397,7 @@ done
 
 # ============================================================ LINE 2 ========
 # context
-if [ -n "$CTX_PCT" ]; then
+if [ -n "$CTX_PCT" ] && [ "${CTX_SIZE:-0}" -gt 0 ]; then
   # bar scales to the FULL context window (rounded so small usage still shows a sliver);
   # color is an absolute-token gradient — green in the smart zone, warming into the dumb zone.
   fill=$(( (IN_TOK * 10 + CTX_SIZE / 2) / CTX_SIZE )); [ "$fill" -gt 10 ] && fill=10
@@ -374,7 +410,7 @@ else
 fi
 
 # same 1-cell floor as the context bar: a live percentage never shows an empty gauge
-cap_fill(){ f=$(( (${1%.*} * 4 + 50) / 100 )); [ "$f" -lt 1 ] && [ "${1%.*}" -gt 0 ] && f=1; printf '%s' "$f"; }
+cap_fill(){ f=$(( (${1%.*} * 4 + 50) / 100 )); [ "$f" -le 4 ] || f=4; [ "$f" -lt 1 ] && [ "${1%.*}" -gt 0 ] && f=1; printf '%s' "$f"; }
 caps=""
 if [ -n "$FIVE_H" ]; then
   c="$(pct_color "$FIVE_H")"
@@ -397,7 +433,7 @@ fi
 # cost (not context) on purpose: agents burn dollars but almost nothing lands in
 # the ctx gauge, so this segment is what explains a rising bill beside a flat ctx.
 agents=""
-if [ -n "$TRANSCRIPT" ]; then
+if [ -n "$TRANSCRIPT" ] && [ "$ML_LAYOUT" != compact ]; then
   _subdir="${TRANSCRIPT%.jsonl}/subagents"
   if [ -d "$_subdir" ]; then
     _cache="${XDG_CACHE_HOME:-$HOME/.cache}/mountainlabs-statusline/${SESSION:-default}.agents"
@@ -423,6 +459,32 @@ fi
 secs=$(( DUR_MS / 1000 )); mins=$(( secs / 60 )); secs=$(( secs % 60 ))
 timer="   ${FG_DIM}${mins}m ${secs}s${RS}"
 
-line2="${ctx}${caps}${cost}${agents}${churn}${timer}"
+if [ "$ML_LAYOUT" = compact ]; then
+  ctx="${FG_DIM}ctx${RS} —"
+  if [ -n "$CTX_PCT" ] && [ "${CTX_SIZE:-0}" -gt 0 ]; then
+    ctx="${FG_DIM}ctx${RS} $(( (IN_TOK * 100 + CTX_SIZE / 2) / CTX_SIZE ))%"
+  fi
+  caps=""
+  [ -z "$FIVE_H" ] || caps+="  5h ${FIVE_H%.*}%"
+  [ -z "$SEVEN_D" ] || caps+="  wk ${SEVEN_D%.*}%"
+  line2="${ctx}${caps}  $(printf '~$%.2f' "$COST")"
+else
+  line2="${ctx}${caps}${cost}${agents}${churn}${timer}"
+fi
+if [ -n "$BUDGET" ]; then
+  line2+="  ${ESC}[38;2;$(pct_color "$BUDGET")mbudget ${BUDGET%.*}%${RS}"
+fi
+if [ -n "$CACHE" ]; then
+  cache_color="$FG_SAGE"
+  [ "$CACHE" != cold ] || cache_color="$FG_RUST"
+  line2+="  ${cache_color}cache ${CACHE}${RS}"
+  if [ "$ML_LAYOUT" != compact ] && [ -n "$HIT" ]; then line2+=" ${HIT}% hit"; fi
+fi
+if [ "$ML_LAYOUT" = diagnostic ]; then
+  [ -z "$MISSES" ] || line2+="  misses $MISSES"
+  [ -z "$CAUSE" ] || line2+=" ($CAUSE)"
+  [ -z "$API_MS" ] || line2+="  API $((API_MS / 1000))s"
+  [ -z "$CTX_PCT" ] || line2+="  reported ctx ${CTX_PCT%.*}%"
+fi
 
 printf '%s\n%s\n' "$line1" "$line2"

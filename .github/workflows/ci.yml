@@ -41,6 +41,13 @@ jobs:
       - name: Golden-output tests
         run: bash tests/run.sh
 
-      - uses: astral-sh/setup-uv@v6
+      - name: Provider and Claude installer tests
+        run: |
+          python3 -B -m unittest discover -s tests
+          bash tests/claude.sh
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: false
       - name: Codex installer tests
         run: bash tests/codex.sh

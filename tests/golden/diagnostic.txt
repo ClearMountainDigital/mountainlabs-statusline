@@ -1,0 +1,2 @@
+ Opus 5.5 thinking ·reviewer    diagnostic   PR#48 changes requested 
+ctx █████░░░░░ 100k/200k   5h ████ 105%   wk █░░░ 32%   ~$2.30 ·$110.40/h   1m 15s  budget 80%  cache cold 92% hit  misses 2 (model_change)  API 14s  reported ctx 62%

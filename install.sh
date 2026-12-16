@@ -24,7 +24,14 @@ codex_status='status_line = ["model-with-reasoning", "current-dir", "git-branch"
 
 install_codex(){
   local settings="${CODEX_HOME:-$HOME/.codex}/config.toml"
+  local mode="${1:-essential}" title="${2:-}" source=""
   local -a runner
+  if [ "$mode" != essential ] && [ "$mode" != remove ]; then
+    command -v python3 >/dev/null || { echo "Custom modes require python3." >&2; exit 1; }
+    python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Custom modes require Python 3.9+." >&2; exit 1; }
+    source="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/codex_statusline.py"
+    [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "$source" ] || { echo "Install custom modes from a clone." >&2; exit 1; }
+  fi
   if python3 -I -c 'import tomlkit' 2>/dev/null; then
     runner=(python3 -I)
   elif command -v uv >/dev/null 2>&1; then
@@ -34,7 +41,9 @@ install_codex(){
     exit 1
   fi
 
-  "${runner[@]}" - "$settings" "$codex_status" <<'PYTHON'
+  "${runner[@]}" - "$settings" "$codex_status" "$mode" "$title" "$source" <<'PYTHON'
+import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -45,7 +54,9 @@ import tomlkit
 path = Path(sys.argv[1])
 items = tomlkit.parse(sys.argv[2])["status_line"].unwrap()
 if path.is_symlink():
-    sys.exit(f"Refusing to replace symlink {path}. Use --codex --print for manual setup.")
+    sys.exit(
+        f"Refusing to replace symlink {path}. Use --codex --print for manual setup."
+    )
 
 original = path.read_bytes() if path.exists() else None
 try:
@@ -53,51 +64,165 @@ try:
 except ValueError as error:
     sys.exit(f"Cannot parse {path}: {error}")
 
-if "tui" not in config:
-    config["tui"] = tomlkit.table()
-tui = config["tui"]
-if not isinstance(tui, dict):
-    sys.exit(f"Expected a tui table in {path}.")
-if tui.get("status_line") == items:
-    sys.exit(0)
+mode, title, source = sys.argv[3:]
+name = "mountainlabs-statusline"
+selection = {"server": name, "tool": "footer"}
+destination = path.parent / "mountainlabs-statusline.py"
+record = path.parent / "mountainlabs-statusline.json"
+path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
-# Check the serialized document before touching an existing configuration.
+
+def save(target, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        staged = Path(f.name)
+        try:
+            f.write(data)
+            f.close()
+            os.replace(staged, target)
+        finally:
+            if staged.exists():
+                staged.unlink()
+
+
+def table(parent, key):
+    if key not in parent:
+        parent[key] = tomlkit.table()
+    if not isinstance(parent[key], dict):
+        sys.exit(f"Expected a table at {key}.")
+    return parent[key]
+
+
+if record.is_symlink() or destination.is_symlink():
+    sys.exit("Refusing to replace a symlink in the provider installation.")
+try:
+    prior = json.loads(record.read_text()) if record.exists() else {}
+except ValueError:
+    sys.exit(f"Cannot read installer state at {record}.")
+if record.exists() and (
+    not isinstance(prior, dict)
+    or not {"managed", "original", "hash", "server"}.issubset(prior)
+):
+    sys.exit(f"Unrecognized file at {record}.")
+if mode == "remove" and not prior:
+    sys.exit("No managed Codex installation to remove.")
+had_tui = "tui" in config
+tui = table(config, "tui")
+before = config.unwrap()
+old = prior.get("original", {})
+managed = prior.get("managed", {})
+if not set(managed).issubset({"status_line", "terminal_title", "status_line_provider"}):
+    sys.exit(f"Unexpected managed keys in {record}.")
+if prior:
+    for key, value in list(managed.items()):
+        if tui.get(key) != value:
+            # A later /statusline or /title selection belongs to the user.
+            managed.pop(key)
+            old.pop(key, None)
+servers = config.get("mcp_servers", {})
+if not isinstance(servers, dict) or servers.get(name) != prior.get("server"):
+    sys.exit(f"Conflicting MCP server {name}. No changes made.")
+if destination.exists() and hashlib.sha256(
+    destination.read_bytes()
+).hexdigest() != prior.get("hash"):
+    sys.exit(f"Refusing to overwrite an unmanaged or modified {destination}.")
+
+desired = {}
+server = None
+payload = None
+if mode != "remove":
+    desired["status_line"] = items
+    if source:
+        payload = Path(source).read_bytes()
+        sums = Path(source).with_name("checksums.txt").read_text().splitlines()
+        if f"{hashlib.sha256(payload).hexdigest()}  codex_statusline.py" not in sums:
+            sys.exit("Provider checksum mismatch. Nothing installed.")
+        server = {"command": "python3", "args": ["-I", "-u", str(destination), mode]}
+        desired["status_line_provider"] = selection
+    elif "status_line_provider" in tui:
+        desired["status_line_provider"] = "default"
+    if title:
+        desired["terminal_title"] = [
+            "spinner",
+            "project",
+            "git-branch",
+            "task-progress",
+        ]
+for key in set(managed) - set(desired):
+    if key in old:
+        tui[key] = old[key]
+    else:
+        del tui[key]
+for key, value in desired.items():
+    if key not in managed and key in tui:
+        old[key] = before["tui"][key]
+    if tui.get(key) != value:
+        tui[key] = value
+if server:
+    if servers.get(name) != server:
+        table(config, "mcp_servers")[name] = server
+elif prior.get("server"):
+    del servers[name]
+    if not servers and not prior.get("had_servers"):
+        del config["mcp_servers"]
+if mode == "remove" and not tui and not prior.get("had_tui", True):
+    del config["tui"]
 expected = config.unwrap()
-expected["tui"]["status_line"] = items
-tui["status_line"] = items
+for key in before:
+    if key not in ("tui", "mcp_servers") and expected.get(key) != before[key]:
+        sys.exit(f"Unexpected change to {key}.")
 updated = tomlkit.dumps(config)
 if tomlkit.parse(updated).unwrap() != expected:
     sys.exit("Cannot safely update tui.status_line. Use --codex --print.")
 
-path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-    staged = Path(temp.name)
-try:
-    staged.write_bytes(updated.encode("utf-8"))
-    if original is not None:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix="config.toml.bak-statusline-", delete=False) as backup:
-            backup.write(original)
-        print(f"Backup saved to {backup.name}")
-    if path.is_symlink() or (path.read_bytes() if path.exists() else None) != original:
-        sys.exit(f"{path} changed during installation. Please retry.")
-    os.replace(staged, path)
-finally:
-    if staged.exists():
-        staged.unlink()
+encoded = updated.encode("utf-8")
+if original != encoded and original is not None:
+    with tempfile.NamedTemporaryFile(
+        dir=path.parent, prefix="config.toml.bak-statusline-", delete=False
+    ) as backup:
+        backup.write(original)
+    print(f"Backup saved to {backup.name}")
+if path.is_symlink() or (path.read_bytes() if path.exists() else None) != original:
+    sys.exit(f"{path} changed during installation. Please retry.")
+if payload is not None and (
+    not destination.exists() or destination.read_bytes() != payload
+):
+    save(destination, payload)
+if original != encoded:
+    save(path, encoded)
+if payload is None and prior.get("hash") and destination.exists():
+    destination.unlink()
+if mode == "remove":
+    record.unlink()
+else:
+    state = dict(
+        original=old,
+        managed=desired,
+        server=server,
+        had_servers=prior.get("had_servers", "mcp_servers" in before),
+        had_tui=prior.get("had_tui", had_tui),
+        hash=hashlib.sha256(payload).hexdigest() if payload else None,
+    )
+    data = json.dumps(state, sort_keys=True).encode()
+    if not record.exists() or record.read_bytes() != data:
+        save(record, data)
 PYTHON
-  echo "Codex footer configured in $settings. Restart Codex CLI to see it."
+  echo "Codex footer updated in $settings. Restart Codex CLI to see it."
 }
 
 usage(){
-  echo "Usage: install.sh [--claude | --codex [--print]]" >&2
+  echo "Usage: install.sh [--claude [remove] | --codex [essential|compact|mountainlabs|diagnostic] [--title] | --codex remove | --codex --print]" >&2
   exit 2
 }
 
 case "${1---claude}" in
-  --claude) [ "$#" -le 1 ] || usage ;;
+  --claude) [ "$#" -le 1 ] || { [ "$#" -eq 2 ] && [ "$2" = remove ]; } || usage ;;
   --codex)
-    if [ "$#" -eq 1 ]; then
-      install_codex
+    if [ "$#" -le 3 ] && { [ "$#" -lt 3 ] || [ "$3" = --title ]; } && [ "${2:-}" != --print ]; then
+      case "${2:-essential}" in
+        essential|mountainlabs|compact|diagnostic) install_codex "${2:-essential}" "${3:-}" ;;
+        remove) [ "$#" -eq 2 ] || usage; install_codex remove ;;
+        *) usage ;;
+      esac
     elif [ "$#" -eq 2 ] && [ "$2" = --print ]; then
       printf '[tui]\n%s\n' "$codex_status"
     else
@@ -132,14 +257,11 @@ sha256(){
   else return 127; fi
 }
 
-# Abort the install unless $DEST matches the statusline.sh hash in checksums file $1.
-# A missing entry or absent sha256 tool downgrades to a warning (can't verify, but
-# don't block); only a genuine mismatch is fatal.
+# Verify the staged renderer before changing any existing installation.
 verify(){
   local sums="$1" want have
-  want="$(awk '$2 ~ /^\*?statusline\.sh$/ {print $1; exit}' "$sums" 2>/dev/null)"
-  [ -n "$want" ] || { warn "No statusline.sh entry in checksums — skipping integrity check."; return 0; }
-  have="$(sha256 "$DEST")" || { warn "No sha256 tool (shasum/sha256sum) — skipping integrity check."; return 0; }
+  want="$(awk '$2 ~ /^\*?statusline\.sh$/ {print $1; exit}' "$sums")"
+  have="$(sha256 "$2")" || { warn "Install shasum or sha256sum."; exit 1; }
   if [ "$want" != "$have" ]; then
     warn "Checksum mismatch for $DEST"
     echo "   expected $want"
@@ -158,53 +280,91 @@ for dep in jq git awk; do command -v "$dep" >/dev/null 2>&1 || missing="$missing
 if [ -n "$missing" ]; then
   warn "Missing required tools:$missing"
   echo "   Install them first, e.g.  brew install$missing"
-  [ "${missing// /}" = "jq" ] || exit 1   # jq alone we can work around; anything else, stop
+  exit 1
 fi
 
 mkdir -p "$CLAUDE_DIR"
 
-# --- install the script -----------------------------------------------------
-# Prefer local files (a clone); fall back to fetching the pinned ref. Either way,
-# we grab a matching checksums.txt and verify before trusting the script.
-tmp_sums=""
-# `|| SRC_DIR=""` (not `... && pwd || true` inside the subshell) keeps set -e
-# from aborting when the cd fails, without tripping shellcheck's SC2015.
-SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)" || SRC_DIR=""
-if [ -n "$SRC_DIR" ] && [ -f "$SRC_DIR/statusline.sh" ]; then
-  cp "$SRC_DIR/statusline.sh" "$DEST"
-  say "Installed script from clone → $DEST"
-  sums_src="$SRC_DIR/checksums.txt"
-else
-  curl -fsSL "$RAW/statusline.sh" -o "$DEST"
-  say "Downloaded script ($REF) → $DEST"
-  tmp_sums="$(mktemp)"
-  if curl -fsSL "$RAW/checksums.txt" -o "$tmp_sums" 2>/dev/null; then sums_src="$tmp_sums"; else sums_src=""; fi
+# Stage changes beside their destinations. A failed checksum or JSON parse
+# leaves the installed script and the user's settings untouched.
+state="$CLAUDE_DIR/.mountainlabs-statusline.json"
+for target in "$DEST" "$SETTINGS" "$state"; do
+  [ ! -L "$target" ] || { warn "Refusing to replace symlink $target"; exit 1; }
+done
+stage="$(mktemp -d "$CLAUDE_DIR/.mlsl.XXXXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+current="$SETTINGS"
+if [ ! -f "$current" ]; then
+  current="$stage/empty"
+  echo '{}' > "$current"
 fi
-chmod +x "$DEST"
-
-if [ -n "$sums_src" ] && [ -f "$sums_src" ]; then
-  verify "$sums_src"
-else
-  warn "No checksums.txt available for $REF — could not verify integrity."
+if ! jq -se 'length == 1 and (.[0] | type == "object")' "$current" >/dev/null; then
+  warn "Expected one JSON object in $SETTINGS"
+  exit 1
 fi
-[ -n "$tmp_sums" ] && rm -f "$tmp_sums"
-
-# --- wire up settings.json --------------------------------------------------
-if command -v jq >/dev/null 2>&1; then
-  if [ -f "$SETTINGS" ]; then
-    cp "$SETTINGS" "$SETTINGS.bak-statusline"
-    say "Backed up existing settings → $SETTINGS.bak-statusline"
-    tmp="$(mktemp)"
-    jq --arg cmd "$DEST" '.statusLine = {type:"command", command:$cmd, padding:0}' \
-      "$SETTINGS" > "$tmp" && mv "$tmp" "$SETTINGS"
-  else
-    jq -n --arg cmd "$DEST" '{statusLine:{type:"command", command:$cmd, padding:0}}' > "$SETTINGS"
+if [ -f "$state" ]; then
+  jq -e 'has("previous") and has("installed") and has("sha256")' "$state" >/dev/null
+  if [ -f "$DEST" ] && [ "$(sha256 "$DEST")" != "$(jq -r .sha256 "$state")" ]; then
+    warn "Preserving modified $DEST. Review it before changing the installation."
+    exit 1
   fi
-  ok "Wired statusLine into $SETTINGS"
-else
-  warn "jq not found — add this to $SETTINGS yourself:"
-  printf '   %s\n' '"statusLine": { "type": "command", "command": "'"$DEST"'", "padding": 0 }'
 fi
+if [ "${2:-}" = remove ]; then
+  [ -f "$state" ] || { warn "No managed Claude installation."; exit 1; }
+  jq --slurpfile saved "$state" '
+    if .statusLine == $saved[0].installed then
+      del(.statusLine) + $saved[0].previous
+    else . end' "$current" > "$stage/settings"
+else
+  if [ -f "$DEST" ] && [ ! -f "$state" ] && ! grep -q '^# MountainLabs .*Claude Code statusline' "$DEST"; then
+    warn "Preserving unrelated $DEST. Move it before installing."
+    exit 1
+  fi
+  src="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+  if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "$src/statusline.sh" ]; then
+    cp "$src/statusline.sh" "$stage/statusline.sh"
+    cp "$src/checksums.txt" "$stage/checksums.txt"
+  else
+    curl -fsSL "$RAW/statusline.sh" -o "$stage/statusline.sh"
+    curl -fsSL "$RAW/checksums.txt" -o "$stage/checksums.txt"
+  fi
+  verify "$stage/checksums.txt" "$stage/statusline.sh"
+  chmod 700 "$stage/statusline.sh"
+  printf -v cmd '%q' "$DEST"
+  jq --arg cmd "$cmd" '.statusLine={type:"command",command:$cmd,padding:0}' "$current" > "$stage/settings"
+  prior="${state}"
+  [ -f "$prior" ] || prior="$stage/none"
+  echo '{}' > "$stage/none"
+  jq --slurpfile old "$prior" --slurpfile updated "$stage/settings" \
+    --arg hash "$(sha256 "$stage/statusline.sh")" --arg legacy "$DEST" '
+    {sha256:$hash,installed:$updated[0].statusLine,
+     previous:(if .statusLine==$old[0].installed and ($old[0]|has("previous")) then $old[0].previous
+       elif .statusLine.command==$legacy or .statusLine.command==$updated[0].statusLine.command then {}
+       elif has("statusLine") then {statusLine} else {} end)}' "$current" > "$stage/state"
+  if [ -f "$DEST" ] && [ ! -f "$state" ]; then
+    backup="$(mktemp "$DEST.bak-statusline.XXXXXXXX")"
+    cp "$DEST" "$backup"
+    say "Original script saved to $backup"
+  fi
+fi
+if ! cmp -s "$current" "$stage/settings"; then
+  if [ -f "$SETTINGS" ]; then
+    backup="$(mktemp "$SETTINGS.bak-statusline.XXXXXXXX")"
+    cp "$SETTINGS" "$backup"
+    say "Settings saved to $backup"
+  fi
+  chmod 600 "$stage/settings"
+  mv "$stage/settings" "$SETTINGS"
+fi
+if [ "${2:-}" = remove ]; then
+  rm -f "$DEST" "$state"
+  ok "Removed Claude statusline. Restart Claude Code."
+  exit 0
+fi
+chmod 600 "$stage/state"
+mv "$stage/statusline.sh" "$DEST"
+mv "$stage/state" "$state"
+ok "Installed $DEST and configured $SETTINGS"
 
 # --- done -------------------------------------------------------------------
 printf '\n%s\n' "$(c "$UI_OK" 'Done.')"

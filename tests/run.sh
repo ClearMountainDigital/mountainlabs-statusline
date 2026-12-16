@@ -67,7 +67,7 @@ export XDG_CACHE_HOME="$TMPROOT/cache"
 # per-fixture <name>.env files may point MOUNTAINLABS_STATUSLINE_CONFIG at a
 # committed sample conf, referenced via the exported $ROOT.
 export XDG_CONFIG_HOME="$TMPROOT/config"
-unset MOUNTAINLABS_STATUSLINE_CONFIG
+unset MOUNTAINLABS_STATUSLINE_CONFIG COLUMNS
 # Clear every tunable the script reads from the environment (env > file > default),
 # so a palette or threshold in the developer's shell can't reach a golden or the
 # README pictures. The names come from the script's own `: "${NAME:=...}"` lines.

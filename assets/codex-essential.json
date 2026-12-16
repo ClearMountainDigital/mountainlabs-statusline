@@ -1,0 +1,122 @@
+{
+  "version": "codex-cli 0.178.0",
+  "mode": "essential",
+  "provider_sha256": null,
+  "preset": [
+    "model-with-reasoning",
+    "current-dir",
+    "git-branch",
+    "context-used",
+    "five-hour-limit",
+    "weekly-limit",
+    "estimated-thread-cost",
+    "branch-changes"
+  ],
+  "rows": [
+    [
+      [
+        "808080",
+        false,
+        "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+      ]
+    ],
+    [
+      [
+        "default",
+        true,
+        "›"
+      ],
+      [
+        "default",
+        false,
+        " Ask Codex to do anything"
+      ]
+    ],
+    [
+      [
+        "808080",
+        false,
+        "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+      ]
+    ],
+    [
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "f6e2b7",
+        false,
+        "GPT-6.1-Sol high"
+      ],
+      [
+        "default",
+        false,
+        " · "
+      ],
+      [
+        "abdfa7",
+        false,
+        "~/my-project"
+      ],
+      [
+        "default",
+        false,
+        " · "
+      ],
+      [
+        "f2b590",
+        false,
+        "Context 11% used"
+      ],
+      [
+        "default",
+        false,
+        " · "
+      ],
+      [
+        "e990a9",
+        false,
+        "5h 77% left"
+      ],
+      [
+        "default",
+        false,
+        " · "
+      ],
+      [
+        "e990a9",
+        false,
+        "weekly 59% left"
+      ]
+    ],
+    [
+      [
+        "default",
+        false,
+        "  "
+      ],
+      [
+        "default",
+        true,
+        "←"
+      ],
+      [
+        "default",
+        false,
+        " for agents · "
+      ],
+      [
+        "default",
+        true,
+        "?"
+      ],
+      [
+        "default",
+        false,
+        " for shortcuts"
+      ]
+    ]
+  ]
+}

@@ -1,1 +1,2 @@
-a5d39f108bde240e02e9d42c26a0ea8c9d1631a2380c03ed08ff719e3ff6ec6b  statusline.sh
+2adab758e29754956bffe7ae45a7e551382fbc97738dcad24aa7706ddb7fccf1  statusline.sh
+d4e2f542450a56eb6027c07ba6080a7068fa07e78841e3eecd7e3d040b190162  codex_statusline.py

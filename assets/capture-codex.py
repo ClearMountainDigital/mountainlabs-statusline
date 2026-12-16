@@ -2,6 +2,8 @@
 Run from the clone with uv run --no-project --with pyte==0.8.2 assets/capture-codex.py.
 """
 
+import argparse
+import hashlib
 import fcntl
 import http.server
 import json
@@ -20,6 +22,14 @@ from pathlib import Path
 
 import pyte
 
+parser = argparse.ArgumentParser()
+parser.add_argument(
+    "mode",
+    nargs="?",
+    default="mountainlabs",
+    choices=["essential", "compact", "mountainlabs", "diagnostic"],
+)
+mode = parser.parse_args().mode
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 preset = subprocess.check_output(
@@ -38,7 +48,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for name, mins, used in [("primary", 300, 23), ("secondary", 10080, 41)]:
             self.send_header("x-codex-" + name + "-used-percent", str(used))
             self.send_header("x-codex-" + name + "-window-minutes", str(mins))
-            self.send_header("x-codex-" + name + "-reset-after-seconds", "3600")
+            self.send_header(
+                "x-codex-" + name + "-reset-at",
+                str(int(time.time()) + (7980 if mins == 300 else 298800)),
+            )
         self.end_headers()
         msg = dict(
             type="message",
@@ -123,9 +136,16 @@ trust_level = "trusted"
 [tui]
 screen_reader_detection_done = true
 '''
-        + preset.split("[tui]")[1]
     )
-    cols, rows = 128, 24
+    subprocess.run(
+        ["bash", "install.sh", "--codex", mode, "--title"],
+        check=True,
+        env={**env, **{k: v for k, v in os.environ.items() if k.startswith("UV_")}},
+    )
+    cols, rows = (
+        {"compact": 80, "essential": 128, "mountainlabs": 152, "diagnostic": 200}[mode],
+        24,
+    )
     screen = pyte.Screen(cols, rows)
     stream = pyte.ByteStream(screen)
     pid, fd = pty.fork()
@@ -154,7 +174,8 @@ screen_reader_detection_done = true
             (
                 i
                 for i, line in enumerate(screen.display)
-                if "Context " in line and "weekly " in line
+                if ("Context " in line and "weekly " in line)
+                or ("ctx " in line and "wk " in line)
             ),
             None,
         )
@@ -162,10 +183,26 @@ screen_reader_detection_done = true
             raise SystemExit(
                 "Expected Codex prompt and footer missing. Capture unchanged."
             )
+        print("Title:", screen.title)
+        line = screen.display[index].rstrip()
+        expected = {
+            "compact": "feature/footer",
+            "mountainlabs": "↻",
+            "diagnostic": "approval:",
+            "essential": "weekly ",
+        }
+        if expected[mode] not in line or line.endswith("…"):
+            raise SystemExit("Missing or truncated footer. Capture unchanged.")
         capture = dict(
             version=subprocess.check_output(
                 [cli, "--version"], text=True, env=env
             ).strip(),
+            mode=mode,
+            provider_sha256=hashlib.sha256(
+                (root / "codex_statusline.py").read_bytes()
+            ).hexdigest()
+            if mode != "essential"
+            else None,
             preset=json.loads(preset.split("=", 1)[1]),
             rows=[],
         )
@@ -177,7 +214,7 @@ screen_reader_detection_done = true
                     runs.append([cell.fg, cell.bold, ""])
                 runs[-1][2] += char
             capture["rows"].append(runs)
-        (root / "assets/codex-terminal.json").write_text(
+        (root / f"assets/codex-{mode}.json").write_text(
             json.dumps(capture, ensure_ascii=False, indent=2) + "\n"
         )
     finally:

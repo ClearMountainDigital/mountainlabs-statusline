@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+- Added local MountainLabs, Compact and Diagnostic providers for Codex CLI.
+  Essential retains the built-in footer. Optional terminal titles and a removal
+  command make it possible to try a mode and restore the previous configuration.
+- Added Claude Code layouts, PR and MR reviews, thinking and agent labels,
+  prompt-cache health, budget usage and diagnostics. Both installers now verify
+  renderer checksums before replacing installed code.
+- Added real terminal captures for four Codex modes and updated Claude fixtures.
+
 ## [1.5.0] — 2026-12-16
 
 - Added a native Codex CLI footer preset with `./install.sh --codex` and a

@@ -1,0 +1,10 @@
+{
+  "model":{"display_name":"Opus 5.5"},
+  "pr":{"number":48,"review_state":"changes_requested"},
+  "thinking":{"enabled":true},
+  "agent":{"name":"reviewer"},
+  "context_window":{"context_window_size":200000,"total_input_tokens":100000,"used_percentage":62},
+  "prompt_cache":{"warm":false,"caching_observed":true,"hit_ratio":0.923,"misses":2,"last_miss_cause":"model_change"},
+  "cost":{"total_cost_usd":2.3,"total_api_duration_ms":14500,"total_duration_ms":75000},
+  "rate_limits":{"spend_limit":{"used_percentage":80},"five_hour":{"used_percentage":105},"seven_day":{"used_percentage":32}}
+}
