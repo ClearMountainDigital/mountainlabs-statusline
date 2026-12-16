@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.5.0] — 2026-12-16
+
+- Added a native Codex CLI footer preset with `./install.sh --codex` and a
+  read-only `--codex --print` option. The default install still targets Claude Code.
+- The Codex installer backs up existing settings, preserves other TOML values,
+  and skips unchanged installs. New tests cover these behaviors on macOS and Linux.
+- The README now shows both CLIs together. A new capture script runs Codex
+  CLI with a local test response. CI checks the captured preset and both renders.
+
 ## [1.4.1] — 2026-12-11
 
 The README pictures now come from the script, and the release steps and CI guard are
@@ -20,6 +29,7 @@ tighter. `statusline.sh` behaves exactly as in 1.4.0.
 - **`RELEASING.md` says what to do with `[Unreleased]`:** rename it to the new version
   and point its link at the tag.
 
+[1.5.0]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.5.0
 [1.4.1]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.4.1
 
 ## [1.4.0] — 2026-12-11

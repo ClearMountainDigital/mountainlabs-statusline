@@ -2,20 +2,49 @@
 
 # MountainLabs Statusline
 
-**A two-line statusline for [Claude Code](https://claude.com/claude-code) — model, git, context, usage caps, and cost, above your prompt.**
+**See your model, context, and usage limits while you work in Claude Code or Codex CLI.**
 
 [![CI](https://github.com/ClearMountainDigital/mountainlabs-statusline/actions/workflows/ci.yml/badge.svg)](https://github.com/ClearMountainDigital/mountainlabs-statusline/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3f5147.svg)](LICENSE)
 [![Shell: bash](https://img.shields.io/badge/shell-bash-8c4820.svg)](statusline.sh)
 [![Platform: macOS · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux-716a56.svg)](#requirements)
+[![Codex CLI](https://img.shields.io/badge/Codex-CLI-3f5147.svg)](#codex-cli)
 [![Made for Claude Code](https://img.shields.io/badge/made%20for-Claude%20Code-495b6c.svg)](https://claude.com/claude-code)
 [![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/ClearMountainDigital/mountainlabs-statusline?utm_source=oss&utm_medium=github&utm_campaign=ClearMountainDigital%2Fmountainlabs-statusline&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)](https://coderabbit.ai)
 
-![MountainLabs statusline preview](assets/preview.svg)
+![Claude Code’s two-line statusline and the native Codex CLI footer showing model, directory, context usage, and remaining limits](assets/overview.svg)
+
+[Install Codex CLI preset](#codex-cli) · [Install Claude Code statusline](#install) · [Ghostty theme](#bonus--mountainlabs-ghostty-theme) · [Releases](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases)
 
 </div>
 
 ---
+
+## Codex CLI
+
+Install the native footer preset, then restart Codex CLI.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/v1.5.0/install.sh | bash -s -- --codex
+```
+
+From a clone, use `./install.sh --codex`. Run `./install.sh --codex --print` to preview the TOML without writing any files.
+
+[![Codex CLI 0.178.0 showing GPT-6.1-Sol high, 11% context used, 77% left over five hours and 59% left for the week](assets/codex.svg)](assets/codex.svg)
+
+The [capture script](assets/capture-codex.py) runs Codex CLI in a 128-column terminal with a local test response. Codex renders the prompt, colors, and footer. The percentages come from test data. **Context shows usage. The five-hour and weekly limits show what remains.**
+
+The preset also requests the Git branch, committed changes relative to the default branch, and estimated thread cost for eligible enterprise threads. Codex hides unavailable fields. Use `/statusline` to reorder or trim the [built-in items](https://github.com/openai/codex/blob/main/codex-rs/tui/src/bottom_pane/status_line_setup.rs) for a narrow terminal.
+
+Codex runs no MountainLabs script during a session. The custom palette, bars, working-tree counts, and agent spend in the next section are specific to Claude Code.
+
+**Automatic setup** uses Python 3 with `tomlkit` or [uv](https://docs.astral.sh/uv/) to fetch it in an isolated environment. It replaces only [`tui.status_line`](https://developers.openai.com/codex/config-reference/#configtoml) in `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). When changing an existing file, it prints the path of a private backup. Repeating the same install leaves the file untouched.
+
+**Manual setup** requires no Python. Copy the output of `--codex --print` into your config. If you already have a `[tui]` section, add or replace just the `status_line` entry inside it. To undo, remove that entry or restore its previous value from the backup, then restart Codex.
+
+## Claude Code
+
+[![Claude Code with model, Git status, context, usage gauges and session cost](assets/preview.svg)](assets/preview.svg)
 
 Claude Code streams live session state to your statusline command as JSON on every render. This script renders it — the numbers the app itself reports, read straight from that payload instead of scraped from log files. MountainLabs.ai palette; identity on top, telemetry below.
 
@@ -50,10 +79,12 @@ ctx █░░░░░░░░░ 68k/1.0M   5h █░░░ 23% (2h13m)   wk �
 
 ## Install
 
+The default installer targets Claude Code. For Codex CLI, use [the instructions above](#codex-cli).
+
 **One-liner** — downloads the script, wires up `settings.json`, backs up anything it replaces:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/v1.5.0/install.sh | bash
 ```
 
 **From a clone:**
@@ -203,6 +234,10 @@ A **project** `.claude/settings.json` with its own `statusLine` (e.g. `ccusage`)
 ---
 
 ## Uninstall
+
+For Codex CLI, remove `status_line` from `[tui]` or restore its previous value, then restart Codex.
+
+For Claude Code, use the following commands if you have a backup.
 
 ```sh
 # restore the settings.json the installer backed up

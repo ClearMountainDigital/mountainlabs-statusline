@@ -6,7 +6,7 @@
 # Copies statusline.sh into your Claude Code config dir and wires up the
 # statusLine setting (backing up anything it replaces). Safe to re-run.
 #
-# From a clone:   ./install.sh
+# From a clone:   ./install.sh (Claude Code) or ./install.sh --codex (native footer)
 # One-liner:      curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/main/install.sh | bash
 # ============================================================================
 set -euo pipefail
@@ -17,8 +17,96 @@ REPO="ClearMountainDigital/mountainlabs-statusline"
 # Override to another version or bleeding-edge main via env:
 #   MOUNTAINLABS_STATUSLINE_REF=main ./install.sh
 # The release step bumps this default in lockstep with the tag (see RELEASING.md).
-REF="${MOUNTAINLABS_STATUSLINE_REF:-v1.4.1}"
+REF="${MOUNTAINLABS_STATUSLINE_REF:-v1.5.0}"
 RAW="https://raw.githubusercontent.com/$REPO/$REF"
+# Codex renders its own footer. Keep the preset usable without Python or a clone.
+codex_status='status_line = ["model-with-reasoning", "current-dir", "git-branch", "context-used", "five-hour-limit", "weekly-limit", "estimated-thread-cost", "branch-changes"]'
+
+install_codex(){
+  local settings="${CODEX_HOME:-$HOME/.codex}/config.toml"
+  local -a runner
+  if python3 -I -c 'import tomlkit' 2>/dev/null; then
+    runner=(python3 -I)
+  elif command -v uv >/dev/null 2>&1; then
+    runner=(uv run --no-config --no-project --isolated --with tomlkit==0.13.3 python -I)
+  else
+    echo "Install uv or Python 3 with tomlkit, or use --codex --print for manual setup." >&2
+    exit 1
+  fi
+
+  "${runner[@]}" - "$settings" "$codex_status" <<'PYTHON'
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import tomlkit
+
+path = Path(sys.argv[1])
+items = tomlkit.parse(sys.argv[2])["status_line"].unwrap()
+if path.is_symlink():
+    sys.exit(f"Refusing to replace symlink {path}. Use --codex --print for manual setup.")
+
+original = path.read_bytes() if path.exists() else None
+try:
+    config = tomlkit.parse((original or b"").decode("utf-8"))
+except ValueError as error:
+    sys.exit(f"Cannot parse {path}: {error}")
+
+if "tui" not in config:
+    config["tui"] = tomlkit.table()
+tui = config["tui"]
+if not isinstance(tui, dict):
+    sys.exit(f"Expected a tui table in {path}.")
+if tui.get("status_line") == items:
+    sys.exit(0)
+
+# Check the serialized document before touching an existing configuration.
+expected = config.unwrap()
+expected["tui"]["status_line"] = items
+tui["status_line"] = items
+updated = tomlkit.dumps(config)
+if tomlkit.parse(updated).unwrap() != expected:
+    sys.exit("Cannot safely update tui.status_line. Use --codex --print.")
+
+path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+    staged = Path(temp.name)
+try:
+    staged.write_bytes(updated.encode("utf-8"))
+    if original is not None:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix="config.toml.bak-statusline-", delete=False) as backup:
+            backup.write(original)
+        print(f"Backup saved to {backup.name}")
+    if path.is_symlink() or (path.read_bytes() if path.exists() else None) != original:
+        sys.exit(f"{path} changed during installation. Please retry.")
+    os.replace(staged, path)
+finally:
+    if staged.exists():
+        staged.unlink()
+PYTHON
+  echo "Codex footer configured in $settings. Restart Codex CLI to see it."
+}
+
+usage(){
+  echo "Usage: install.sh [--claude | --codex [--print]]" >&2
+  exit 2
+}
+
+case "${1---claude}" in
+  --claude) [ "$#" -le 1 ] || usage ;;
+  --codex)
+    if [ "$#" -eq 1 ]; then
+      install_codex
+    elif [ "$#" -eq 2 ] && [ "$2" = --print ]; then
+      printf '[tui]\n%s\n' "$codex_status"
+    else
+      usage
+    fi
+    exit 0 ;;
+  *) usage ;;
+esac
+
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 DEST="$CLAUDE_DIR/statusline.sh"
 SETTINGS="$CLAUDE_DIR/settings.json"

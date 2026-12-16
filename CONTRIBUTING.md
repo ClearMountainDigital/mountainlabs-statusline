@@ -71,3 +71,19 @@ the full style note.
 - Describe what changed and how you verified it (tests, lint, a manual render).
 - Filing a bug or a feature idea instead? Use the issue forms — they'll prompt you for
   the details we need (your OS, bash version, terminal/font, and a payload to reproduce).
+
+## Refresh the Codex preview
+
+Run these commands with Codex CLI on your PATH (v0.178.0 for the initial capture).
+
+```sh
+uv run --no-project --with pyte==0.8.2 assets/capture-codex.py
+python3 assets/render-assets.py
+python3 assets/render-assets.py --check
+```
+
+The capture uses a temporary home and Git repository, a loopback Responses fixture,
+and a 128×24 pseudo-terminal. Review the printed screen against `assets/codex.svg`
+and `assets/overview.svg`. Commit the foreground runs in `assets/codex-terminal.json`
+with both SVGs. CI replays those runs and checks the preset against the installer.
+Refresh the README alt text if the visible values change.

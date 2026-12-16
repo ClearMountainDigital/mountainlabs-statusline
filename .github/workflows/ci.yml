@@ -40,3 +40,7 @@ jobs:
 
       - name: Golden-output tests
         run: bash tests/run.sh
+
+      - uses: astral-sh/setup-uv@v6
+      - name: Codex installer tests
+        run: bash tests/codex.sh

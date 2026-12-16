@@ -24,7 +24,9 @@ commit, then tag.
    `NO ROW` model is new: add its row to `rates()` in `statusline.sh` from the
    [pricing page](https://platform.claude.com/docs/en/about-claude/pricing), move the
    `pricing` date, and add a fixture for it.
-6. **Verify green:** `tests/run.sh && tests/lint.sh`.
+6. Update both pinned installer links in the README. Follow the Codex capture
+   instructions in CONTRIBUTING.md if the preset changed. Verify with
+   `tests/run.sh && tests/lint.sh && bash tests/codex.sh`.
 7. **Commit, then tag** the same commit:
 
    ```sh

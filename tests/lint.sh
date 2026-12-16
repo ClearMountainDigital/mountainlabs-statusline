@@ -21,6 +21,7 @@ shellcheck \
   "$ROOT/statusline.sh" \
   "$ROOT/install.sh" \
   "$ROOT/tests/run.sh" \
+  "$ROOT/tests/codex.sh" \
   "$ROOT/tests/lint.sh" \
   "$ROOT/tests/check-models.sh" \
   "$ROOT/.githooks/pre-commit"

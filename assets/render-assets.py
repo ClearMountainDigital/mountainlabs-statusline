@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Draw the README pictures from what they show, so they can't go stale.
 
+  assets/overview.svg       Claude output and native Codex terminal output
+  assets/codex.svg          prompt and footer from assets/codex-terminal.json
   assets/preview.svg        the statusline's real output for the readme-preview
                             fixture (tests/run.sh --raw readme-preview)
   assets/ghostty-theme.svg  the colors in examples/ghostty.config
   README.md                 the text example between the preview-text markers
 
-  python3 assets/render-assets.py          rewrite all three
+  python3 assets/render-assets.py          rewrite all outputs
   python3 assets/render-assets.py --check  exit 1 if any is out of date
 
 tests/run.sh runs --check as the readme-images test. The pictures were drawn by
 hand until v1.4.0 and still showed Opus 4.8 five months later.
 """
+import json
 import os
 import re
 import subprocess
@@ -176,6 +179,79 @@ def render_preview(lines):
     return "\n".join(svg) + "\n"
 
 
+def codex_capture():
+    with open(os.path.join(ROOT, "assets", "codex-terminal.json"), encoding="utf-8") as f:
+        capture = json.load(f)
+    preset = subprocess.check_output(
+        ["bash", os.path.join(ROOT, "install.sh"), "--codex", "--print"], text=True,
+    )
+    if capture["preset"] != json.loads(preset.split("=", 1)[1]):
+        sys.exit("Codex preset changed. Run assets/capture-codex.py before rendering.")
+    return capture
+
+
+def draw_codex(capture, top, left):
+    """Position the actual foreground runs on a 9 x 22 terminal cell grid."""
+    out = ['  <g font-size="15" xml:space="preserve">']
+    for y, row in enumerate(capture["rows"]):
+        x = left
+        for color, bold, text in row:
+            width = 9 * len(text)
+            fill = DEFAULT_FG if color == "default" else "#" + color
+            weight = "bold" if bold else "normal"
+            base = top + y * 22
+            if set(text) == {"─"}:
+                out.append(f'    <path d="M{x} {base - 5}h{width}" stroke="{fill}"/>')
+            elif text.strip():
+                xs = " ".join(str(col) for col in range(x, x + width, 9))
+                out.append(f'    <text x="{xs}" y="{base}" fill="{fill}" font-weight="{weight}">{esc(text)}</text>')
+            x += width
+    return out + ["  </g>"]
+
+
+def render_codex(capture):
+    svg = window(1220, 196, capture["version"], "#cec6ba", "#aed4b1")
+    return "\n".join(svg + draw_codex(capture, 72, 34) + ["</svg>"]) + "\n"
+
+
+def render_overview(lines, capture):
+    width = max(1240, 88 + 9 * max(sum(c[3] for c in cells(line)) for line in lines))
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 428" font-family="{FONT}">',
+        '  <title>MountainLabs Statusline for Claude Code and Codex CLI</title>',
+        '  <defs>',
+        '    <linearGradient id="sky"><stop stop-color="#223831"/><stop offset="1" stop-color="#805138"/></linearGradient>',
+        '    <clipPath id="panel"><rect width="100%" height="428" rx="20"/></clipPath>',
+        '  </defs>',
+        '  <g clip-path="url(#panel)">',
+        '    <rect width="100%" height="428" fill="#1c130e"/>',
+        '    <rect width="100%" height="104" fill="url(#sky)"/>',
+        f'    <g transform="translate({width-780} 0)">',
+        '      <circle cx="594" cy="55" r="34" fill="#ffbe81"/>',
+        '      <path fill="#af7650" d="M220 104L318 65 388 80 497 31 572 74 623 51 682 70 780 24V104Z"/>',
+        '      <path fill="#536152" d="M82 104L242 58 279 68 396 17 524 87 562 78 637 92 739 48 780 59V104Z"/>',
+        '      <path fill="#e3d4b6" d="M331 45L396 17 454 49 411 34 400 39 389 30 374 41 373 35Z"/>',
+        '      <path fill="#283d35" d="M0 104L170 74 259 90 325 62 420 91 496 77 554 89 677 50 780 86V104Z"/>',
+        '    </g>',
+        '    <text x="44" y="43" fill="#b9d1b8" font-size="15" letter-spacing="4">MOUNTAINLABS</text>',
+        '    <text x="42" y="82" fill="#fff4de" font-size="36" font-weight="bold">Statusline</text>',
+        '    <path stroke="#50392b" d="M44 243H' + str(width-44) + '"/>',
+        '    <g font-size="17" font-weight="bold">',
+        '      <text x="44" y="143" fill="#ffb478">Claude Code</text>',
+        '      <text x="44" y="282" fill="#aed4b1">Codex CLI</text>',
+        '    </g>',
+        '    <g font-size="14" fill="#c0afa0" text-anchor="end">',
+        f'      <text x="{width-44}" y="143">Two-line renderer</text>',
+        f'      <text x="{width-44}" y="282">{esc(capture["version"])}</text>',
+        '    </g>',
+        '    <g font-size="15">',
+    ]
+    for i, line in enumerate(lines[:2]):
+        svg.extend(draw_line(cells(line), 161 + 34*i, 9, 28, 44)[0])
+    svg += ["    </g>", *draw_codex(capture, 309, 44), "  </g>", "</svg>"]
+    return "\n".join(svg) + "\n"
+
+
 def readme_text(lines):
     plain = [SGR.sub("", line) for line in lines[:2]]
     plain = ["".join(ch for ch in line if not is_icon(ch)).rstrip() for line in plain]
@@ -244,8 +320,11 @@ def main():
     check = "--check" in sys.argv[1:]
     lines = statusline_output()
     readme_now = open(README, encoding="utf-8").read()
+    capture = codex_capture()
     wanted = {
         PREVIEW: render_preview(lines),
+        os.path.join(ROOT, "assets", "overview.svg"): render_overview(lines, capture),
+        os.path.join(ROOT, "assets", "codex.svg"): render_codex(capture),
         SWATCH: render_swatch(),
         README: render_readme(readme_now, lines),
     }
