@@ -6,12 +6,15 @@
 
 ## How verified
 
-<!-- Check what you ran. All should be green; CI runs the first two on Linux + macOS. -->
+<!-- Check what you ran. All should be green; CI runs the automated checks on Linux + macOS. -->
 
 - [ ] `tests/run.sh` passes
 - [ ] `tests/lint.sh` passes (shellcheck-clean)
+- [ ] `python3 -B -m unittest discover -s tests` passes
+- [ ] `bash tests/claude.sh` and `bash tests/codex.sh` pass
+- [ ] Updated checksums and refreshed affected captures per CONTRIBUTING.md
 - [ ] Goldens regenerated **and reviewed** if the output changed on purpose (`tests/run.sh --update`)
-- [ ] Manual render checked (`echo '{...}' | ./statusline.sh`)
+- [ ] Reviewed the affected terminal layouts at narrow and wide widths
 
 ## Shell floor
 

@@ -1,6 +1,20 @@
 # Tests
 
-Golden-output tests for `statusline.sh` (issue [#0001](../issues/0001-golden-test-harness.md)).
+Run these commands from the project root. Use isolated homes and synthetic
+session data for both CLIs.
+
+| Command | Coverage |
+|---|---|
+| `python3 -B -m unittest discover -s tests` | Codex MCP protocol, Git, forecasts, permissions, modes and colors |
+| `bash tests/codex.sh` | TOML preservation, mode changes, uninstall, backups and conflict handling |
+| `bash tests/claude.sh` | Install, upgrade, a path containing spaces, restoration and checksum failure |
+| `tests/run.sh` | Claude renderer fixtures, pricing harness and README images |
+| `tests/lint.sh` | ShellCheck |
+
+Codex installer tests require uv or Python with tomlkit. uv may download tomlkit.
+For real Codex TUI captures, see [Contributing](../CONTRIBUTING.md#refresh-checksums-and-previews).
+
+## Claude golden files
 
 Each fixture in `fixtures/*.json` is a stdin payload. The harness pipes it through
 `statusline.sh`, strips ANSI color codes, and diffs the result against the matching
@@ -16,7 +30,7 @@ tests/run.sh --update           # regenerate all goldens (after an intended chan
 tests/run.sh --update git-dirty # regenerate one golden
 ```
 
-Dependencies: `bash`, `jq`, `git`, `awk`, `sed`. No network. `python3` for the
+Dependencies: `bash`, `jq`, `git`, `awk`, `sed`. The golden harness runs offline. `python3` for the
 `readme-images` test only; without it that test prints `SKIP`, except in CI
 (`CI=true`), where it fails.
 
@@ -59,8 +73,7 @@ that would otherwise vary per machine or per run (see the environment block in
   cache is redirected to a temp `XDG_CACHE_HOME`. Each sibling `<name>.agents*.jsonl` (for example
   `<name>.agents.jsonl`, `<name>.agents-2.jsonl`) becomes one subagent transcript of that
   fixture — no harness change needed.
-  Write its lines in the shape Claude Code really writes: copy a real
-  `subagents/agent-*.jsonl` line and change only the numbers. Keep `message.id`,
+  Use synthetic messages with the same structure as Claude Code events. Never commit real transcripts. Keep `message.id`,
   `usage.speed` and `usage.inference_geo`, and write a reply with several content
   blocks as several lines that share one `message.id` and repeat the same `usage`.
   A hand-made one-line-per-reply shape hid a double count from v1.2 to v1.3.
@@ -73,9 +86,11 @@ default on essentially every git build.
 
 | Fixture | Exercises |
 |---|---|
+| `compact` | 80-column layout, budget and cache state |
+| `diagnostic` | Review status, agent, cache misses, API duration and reported context |
 | `empty` | Empty `{}` payload — graceful degradation (`Claude`, `ctx —`, no git) |
 | `no-git` | Folder segment present, git segment absent |
-| `model-1m` | 1M-context `∞` glyph + `high ▲`; mirrors the README example |
+| `model-1m` | 1M-context `∞` glyph + `high ▲` |
 | `model-fable` | Fable 5 name + `high ▲`; 1M window **without** `∞` (1M is Fable's default, name lacks the suffix) |
 | `model-standard` | Standard model name |
 | `model-fast` / `model-fast-off` | `fast_mode: true` shows `⚡`; `false` shows nothing (jq's `//` would read false as missing) |
@@ -91,7 +106,7 @@ default on essentially every git build.
 | `agent-spend-haiku55` | Haiku 5.5 at 100k prompt (lower row) and 1M prompt (upper row) → `~$3.24`; locks the 100k prompt-size threshold |
 | `agent-spend-fast-geo` | Opus 5.5 with `usage.speed` fast (×2) + Sonnet 5.5 with `inference_geo` us (×1.1) → `~$61.60`; plus `⚡` from `fast_mode` |
 | `readme-preview` | The README example: a dirty repo, rate limits, lines changed and three subagents (Opus 5.5, Sonnet 5.5, Haiku 5.5). `assets/render-assets.py` draws `assets/preview.svg` and the README text example from its output |
-| `readme-images` | Not a fixture: runs `assets/render-assets.py --check`. Fails when `assets/preview.svg`, `assets/ghostty-theme.svg` or the README text example no longer match the `readme-preview` output and `examples/ghostty.config`. Fix: `python3 assets/render-assets.py` |
+| `readme-images` | Not a fixture: runs `assets/render-assets.py --check`. Checks all generated SVGs, README example, Codex preset and captured provider hashes. See the refresh instructions in CONTRIBUTING.md. |
 | `check-models` | Not a fixture: runs `tests/check-models.sh` on a temp transcript that starts with a half-written line; the lines after it are still read, a model with a row prints `ok`, an unknown one prints `NO ROW` and exits 1 |
 | `agent-spend-aliases` | Bedrock (`anthropic.…-v1`, `us.anthropic.…-v1:0`), `-0` alias (`claude-opus-4-0`, `claude-sonnet-4-0`) and `-latest` IDs reach their own rows → `~$172.80`, not the newest-family fallback |
 | `git-clean` | Clean repo → `✓` |
@@ -113,4 +128,4 @@ real `~/.config` file can never leak into a golden.
 
 Note: goldens strip ANSI, so only overrides that change **text** (e.g. an effort
 glyph) show up. Threshold/palette overrides change color only — verify those with a
-raw-bytes capture (see the note about issue #0005 above).
+raw-bytes capture using `tests/run.sh --raw readme-preview`.

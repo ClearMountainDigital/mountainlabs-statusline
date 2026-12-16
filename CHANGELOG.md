@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [2.0.0] — 2026-12-16
 
 - Added local MountainLabs, Compact and Diagnostic providers for Codex CLI.
   Essential retains the built-in footer. Optional terminal titles and a removal
@@ -12,6 +12,16 @@ All notable changes to this project are documented here. Format loosely follows
   prompt-cache health, budget usage and diagnostics. Both installers now verify
   renderer checksums before replacing installed code.
 - Added real terminal captures for four Codex modes and updated Claude fixtures.
+
+### Upgrade notes
+
+- Custom Codex modes require a complete checkout and Python 3.9+. The default
+  `--codex` option still installs Essential. Custom gauges show percentages used,
+  while Essential reports remaining allowances.
+- Claude Code automatically selects Compact below 140 reported columns. Choose
+  `ML_LAYOUT=full` to keep the two-line dashboard with subagent costs.
+- The installer now requires jq for Claude Code and refuses to replace modified
+  managed scripts. See the [installation guide](README.md#quick-start).
 
 ## [1.5.0] — 2026-12-16
 
@@ -39,6 +49,7 @@ tighter. `statusline.sh` behaves exactly as in 1.4.0.
 - **`RELEASING.md` says what to do with `[Unreleased]`:** rename it to the new version
   and point its link at the tag.
 
+[2.0.0]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v2.0.0
 [1.5.0]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.5.0
 [1.4.1]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.4.1
 

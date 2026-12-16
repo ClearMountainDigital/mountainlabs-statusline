@@ -1,7 +1,7 @@
 {
   "version": "codex-cli 0.178.0",
   "mode": "diagnostic",
-  "provider_sha256": "d4e2f542450a56eb6027c07ba6080a7068fa07e78841e3eecd7e3d040b190162",
+  "provider_sha256": "7f1a6a84c622a16a0f7f28875c98fff03fcb40b3d1743066a101c0cced257db8",
   "preset": [
     "model-with-reasoning",
     "current-dir",

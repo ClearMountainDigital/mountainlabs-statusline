@@ -6,7 +6,7 @@
 # Copies statusline.sh into your Claude Code config dir and wires up the
 # statusLine setting (backing up anything it replaces). Safe to re-run.
 #
-# From a clone:   ./install.sh (Claude Code) or ./install.sh --codex (native footer)
+# From a clone:   ./install.sh (Claude Code) or ./install.sh --codex mountainlabs (local provider)
 # One-liner:      curl -fsSL https://raw.githubusercontent.com/ClearMountainDigital/mountainlabs-statusline/main/install.sh | bash
 # ============================================================================
 set -euo pipefail
@@ -17,7 +17,7 @@ REPO="ClearMountainDigital/mountainlabs-statusline"
 # Override to another version or bleeding-edge main via env:
 #   MOUNTAINLABS_STATUSLINE_REF=main ./install.sh
 # The release step bumps this default in lockstep with the tag (see RELEASING.md).
-REF="${MOUNTAINLABS_STATUSLINE_REF:-v1.5.0}"
+REF="${MOUNTAINLABS_STATUSLINE_REF:-v2.0.0}"
 RAW="https://raw.githubusercontent.com/$REPO/$REF"
 # Codex renders its own footer. Keep the preset usable without Python or a clone.
 codex_status='status_line = ["model-with-reasoning", "current-dir", "git-branch", "context-used", "five-hour-limit", "weekly-limit", "estimated-thread-cost", "branch-changes"]'

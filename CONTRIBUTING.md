@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for helping improve MountainLabs statusline. It's one bash script and a golden
-test harness, so the contribution loop is short: change the script, keep the tests and
-lint green, update the goldens if the output changed on purpose.
+Claude Code uses the Bash renderer in `statusline.sh`. Codex CLI uses either the
+built-in Essential preset or the local MCP provider in `codex_statusline.py`.
+Keep both installation paths working when changing `install.sh`.
 
 ## Setup
 
@@ -11,7 +11,9 @@ macOS everything but `jq` is preinstalled (`brew install jq`). [`shellcheck`](ht
 is needed for the lint step (`brew install shellcheck`). `python3` runs the `readme-images`
 test and redraws the README pictures; without it that one test is skipped (CI fails it instead).
 
-Turn on the pre-commit hook once per clone. It runs the tests and the linter before
+Use Python 3.9+ and [uv](https://docs.astral.sh/uv/) for provider tests and captures. Use `shasum` or `sha256sum` for the installer checks.
+
+Turn on the optional pre-commit hook once per clone. It runs the golden tests, image check and shell linter before
 every commit and stops the commit if either fails:
 
 ```sh
@@ -20,14 +22,17 @@ git config core.hooksPath .githooks
 
 ## Run the tests and the linter
 
-Both must be green before you open a PR — CI runs the same two on Linux and macOS.
+Run the following checks from the repository root. CI runs the test suites on Linux and macOS. The local model check is for release maintainers with Claude transcripts.
 
 ```sh
+python3 -B -m unittest discover -s tests
+bash tests/claude.sh
+bash tests/codex.sh
 tests/run.sh                     # run all golden tests
 tests/run.sh git-dirty           # run one test by name
 tests/lint.sh                    # shellcheck every shell script
 tests/check-models.sh            # list subagent models the price table has no row for
-python3 assets/render-assets.py  # redraw the README pictures from the script's real output
+python3 assets/render-assets.py --check
 echo '{}' | ./statusline.sh      # render once by hand with a payload
 ```
 
@@ -62,8 +67,7 @@ change was **not** intended, fix the code, not the golden.
 ## Comments
 
 Comment the **why**, not the **what** — the purpose of a block and any non-obvious
-gotcha, in plain prose. Skip comments that just restate the code. See `CLAUDE.md` for
-the full style note.
+gotcha, in plain prose. Skip comments that just restate the code. Use synthetic data in examples and fixtures.
 
 ## Commits and PRs
 
@@ -72,7 +76,9 @@ the full style note.
 - Filing a bug or a feature idea instead? Use the issue forms — they'll prompt you for
   the details we need (your OS, bash version, terminal/font, and a payload to reproduce).
 
-## Refresh the Codex preview
+## Refresh checksums and previews
+
+Regenerate checksums after editing either renderer. Recapture Codex modes after changing the provider or preset. For Claude-only visual changes, redraw the images directly.
 
 Run these commands with Codex CLI on your PATH (v0.178.0 for the initial capture).
 
@@ -90,6 +96,3 @@ and a pseudo-terminal at 80, 128, 152 or 200 columns. Review the screen against
 the corresponding SVG and overview. Commit each `assets/codex-<mode>.json` with
 the generated SVGs. CI checks the preset and custom provider hashes against those
 captures. Refresh the README alt text when visible values change.
-
-Run `python3 -B -m unittest discover -s tests`, `bash tests/claude.sh` and
-`bash tests/codex.sh` in addition to the shell fixtures and lint checks.

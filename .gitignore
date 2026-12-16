@@ -16,3 +16,12 @@
 
 # local-only project guide — never pushed to the remote
 CLAUDE.md
+*.bak-statusline.*
+
+# Local development tools and session notes
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.venv/
+.remember/

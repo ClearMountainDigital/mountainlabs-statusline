@@ -1,52 +1,60 @@
-# Releasing
+# Releasing MountainLabs Statusline
 
-The installer pins to a tagged release and verifies the script against a published
-checksum, so a few identifiers must move together on every release. Do them in one
-commit, then tag.
+Work on a candidate branch. Publish only after local tests and the GitHub Actions
+Linux and macOS jobs pass on the same commit. The stable branch is `main`.
 
-## Steps
+## Prepare the candidate
 
-1. **Bump the version** in the provider serverInfo and the `statusline.sh` header (the `vX.Y.Z` on line 3).
-2. **Update `CHANGELOG.md`** — rename `## [Unreleased]` to `## [X.Y.Z] — YYYY-MM-DD`, and
-   change its link line to
-   `[X.Y.Z]: https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/vX.Y.Z`.
-   With no `[Unreleased]` section, write a new `## [X.Y.Z]` section for the changes.
-3. **Regenerate `checksums.txt`** so it matches the script you're about to tag:
+1. Set the release number in the `statusline.sh` header, `serverInfo.version`
+   in `codex_statusline.py`, the default `REF` in `install.sh` and the README
+   quick start. The Python version omits the leading `v`.
+2. Date the changelog entry and link its version to the matching GitHub tag.
+   Document upgrades, dependencies, defaults and removal for both CLIs.
+3. Run `tests/check-models.sh` on a machine with recent Claude subagent transcripts.
+   Investigate every `NO ROW` against the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing).
+   Update `rates()`, its pricing date and fixtures when pricing changes.
+4. Follow [Refresh checksums and previews](CONTRIBUTING.md#refresh-checksums-and-previews).
+   A version change alters the provider hash, so capture all four modes again.
+   Review the resulting SVGs and README examples before committing.
+5. Run the [test suites](tests/README.md) and `git diff --check`. Check the staged
+   file list for backups, caches and local data. Include the synthetic fixtures,
+   goldens, Codex terminal JSON and generated SVGs used by the image check.
 
-   ```sh
-   shasum -a 256 statusline.sh codex_statusline.py > checksums.txt   # macOS/BSD
-   # or: sha256sum statusline.sh codex_statusline.py > checksums.txt  # GNU/Linux
-   ```
+## Verify and publish
 
-4. **Bump the installer default** — set `REF` in `install.sh` to the new tag
-   (`REF="${MOUNTAINLABS_STATUSLINE_REF:-vX.Y.Z}"`).
-5. **Check the price table:** `tests/check-models.sh` must print no `NO ROW` line. A
-   `NO ROW` model is new: add its row to `rates()` in `statusline.sh` from the
-   [pricing page](https://platform.claude.com/docs/en/about-claude/pricing), move the
-   `pricing` date, and add a fixture for it.
-6. Review the README install commands and version references. Follow the Codex capture
-   instructions in CONTRIBUTING.md if the preset or provider changed. Verify with
-   `tests/run.sh && tests/lint.sh && bash tests/codex.sh && bash tests/claude.sh && python3 -B -m unittest discover -s tests`.
-7. **Commit, then tag** the same commit:
+Set the version to the proposed release. Check that the tag is unused and that
+the candidate includes the current remote main branch.
 
-   ```sh
-   git commit -am "release: vX.Y.Z"
-   git tag vX.Y.Z
-   git push && git push --tags
-   ```
+```sh
+version=vX.Y.Z
+candidate=$(git rev-parse HEAD)
+git fetch origin main
+git merge-base --is-ancestor origin/main "$candidate"
+git ls-remote origin "refs/tags/$version"
+git push origin HEAD
+gh run list --commit "$candidate"
+```
 
-Because the tag, CHANGELOG entry, script header, and checksum all land in that one
-commit, a user who installs `vX.Y.Z` fetches `statusline.sh@vX.Y.Z` and verifies it
-against `checksums.txt@vX.Y.Z` — no drift between them.
+Watch the candidate run with `gh run watch RUN_ID --exit-status`. If either job
+fails, fix it on the candidate branch and rerun all checks. When both pass,
+publish the tested commit without rewriting history.
 
-## Why the checksum matters
+```sh
+git tag "$version" "$candidate"
+git push --atomic origin "$candidate:refs/heads/main" "refs/tags/$version"
+```
 
-`install.sh` fetches `statusline.sh` and `checksums.txt` from the same pinned ref and
-aborts if the script's SHA-256 doesn't match. A stale or hand-edited `checksums.txt`
-would falsely abort a good install, so always regenerate it with the command above
-rather than editing it by hand.
+Use a fresh clone of the public tag with temporary `HOME`, `CLAUDE_CONFIG_DIR`
+and `CODEX_HOME` directories. Verify both checksums, test both installers and
+removal, and confirm the tag and main CI results. Then publish with
+`gh release create "$version" --verify-tag --title "$version" --notes-file "$notes"`,
+where `notes` points to the reviewed release notes outside the repository.
+Verify the latest release, public README images and commit IDs.
 
-## Not automated (yet)
+## Distribution
 
-Signing (GPG/sigstore) and GitHub Actions release publishing are possible follow-ups
-(#0008 non-goals). Today the release is manual but the integrity check is real.
+GitHub supplies the source archives. Custom Codex modes require the complete
+checkout or extracted archive. Essential can print its TOML without Python.
+The Claude installer can fetch a pinned script and checksum when run without
+a clone. Both renderers are checked against `checksums.txt` before installation.
+Checksums detect mismatched files. They do not authenticate the publisher.

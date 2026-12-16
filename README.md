@@ -14,15 +14,38 @@
 
 ![Claude Code’s two-line statusline and the custom Codex CLI footer showing usage and reset countdowns](assets/overview.svg)
 
-[Install Codex CLI footer](#codex-cli) · [Install Claude Code statusline](#install) · [Ghostty theme](#bonus--mountainlabs-ghostty-theme) · [Releases](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases)
+[Quick start](#quick-start) · [Codex CLI](#codex-cli) · [Install Claude Code statusline](#install) · [Ghostty theme](#bonus--mountainlabs-ghostty-theme) · [Releases](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases)
 
 </div>
 
 ---
 
+## Quick start
+
+For a fresh install, clone the [v2.0.0 release](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v2.0.0) and enter its directory.
+
+```sh
+git clone --branch v2.0.0 --depth 1 https://github.com/ClearMountainDigital/mountainlabs-statusline.git
+cd mountainlabs-statusline
+```
+
+If you already have the project, open its directory and use the v2.0.0 checkout. Choose the command for your CLI, then restart that CLI.
+
+| CLI | Command | Requirements |
+|---|---|---|
+| Codex CLI with gauges and terminal title | `./install.sh --codex mountainlabs --title` | Python 3.9+, [uv](https://docs.astral.sh/uv/) or an importable `tomlkit`, and Codex with statusline providers enabled |
+| Codex CLI with the built-in footer | `./install.sh --codex` | uv or Python 3 with `tomlkit` during setup |
+| Claude Code | `./install.sh --claude` | Bash, Git, jq, awk, date, a SHA-256 utility and a Nerd Font for icons |
+
+Keep the **dot** in `./install.sh`. It runs the installer in the current directory. If you see “no such file or directory,” check `pwd` and `ls -l ./install.sh`. You can also run `bash install.sh --codex mountainlabs --title`.
+
+### Upgrading from v1
+
+Run the installer from the new checkout. Existing Codex users can keep Essential or choose a custom mode. The custom modes install a local Python provider. Omit `--title` to keep the previous terminal title settings. Claude users can keep their palette and thresholds in the [configuration file](#customizing). Backups are saved next to the settings they replace.
+
 ## Codex CLI
 
-This branch contains the **v2 development preview**. The [stable release](https://github.com/ClearMountainDigital/mountainlabs-statusline/releases/tag/v1.5.0) remains available. Run these commands from the v2 checkout, then restart Codex.
+To install the custom footer without changing your terminal title, run the following command.
 
 ```sh
 ./install.sh --codex mountainlabs
@@ -111,7 +134,7 @@ Set `ML_LAYOUT` in the [configuration file](examples/statusline.conf). The defau
 - **Timer** — session wall-clock.
 
 > [!NOTE]
-> Almost everything is read straight from the stdin payload — no background daemon, no log parsing. The one exception is **agent spend**, which sums the session's subagent transcripts (Claude Code doesn't report subagent cost on stdin); that read is signature-gated and cached so it only re-parses when a subagent transcript actually changes.
+> For Claude Code, almost everything is read straight from the stdin payload — no background daemon, no log parsing. The one exception is **agent spend**, which sums the session's subagent transcripts (Claude Code doesn't report subagent cost on stdin); that read is signature-gated and cached so it only re-parses when a subagent transcript actually changes.
 
 ---
 
@@ -139,9 +162,12 @@ Set your terminal font to a [Nerd Font](https://www.nerdfonts.com/) so the glyph
 
 ## Requirements
 
+These requirements apply to Claude Code. See [Quick start](#quick-start) for Codex CLI.
+
 | Need | Why | Install (macOS) |
 |---|---|---|
 | `bash`, `git`, `awk`, `date` | Rendering + git state | Preinstalled |
+| `shasum` or `sha256sum` | Verify the renderer during installation | Preinstalled |
 | `jq` | Parse the status JSON | `brew install jq` |
 | A **Nerd Font** | The branch, folder, worktree, and powerline glyphs | `brew install --cask font-jetbrains-mono-nerd-font` |
 
@@ -197,12 +223,12 @@ Tune it **without editing the script** — so an upgrade (which overwrites
 two ways, and precedence is **environment variable → config file → built-in
 default** (first one set wins).
 
-**Config file** (recommended — survives every upgrade). Copy the annotated
+**Config file** (recommended — survives every upgrade). For a new configuration, copy the annotated
 [`examples/statusline.conf`](examples/statusline.conf) to:
 
 ```sh
 mkdir -p ~/.config/mountainlabs-statusline
-cp examples/statusline.conf ~/.config/mountainlabs-statusline/config
+cp -n examples/statusline.conf ~/.config/mountainlabs-statusline/config
 ```
 
 Uncomment the lines you want. (Custom path: point `$MOUNTAINLABS_STATUSLINE_CONFIG`
@@ -235,7 +261,7 @@ See [`examples/statusline.conf`](examples/statusline.conf) for the full list wit
 defaults.
 
 > [!TIP]
-> The `⚡` flag follows the payload's `fast_mode` field. To also show **thinking on/off**, read `.thinking.enabled` near the `FAST=` line and append a glyph to `model_txt` the way the effort flair does.
+> Claude Code shows `⚡` when fast mode is active. Full and Diagnostic also show `thinking` when Claude reports it as enabled.
 
 ---
 
@@ -253,12 +279,21 @@ A **project** `.claude/settings.json` with its own `statusLine` (e.g. `ccusage`)
 
 ## Troubleshooting
 
+| Codex CLI | Fix |
+|---|---|
+| Installer cannot find the provider | Run the command from a complete clone or extracted release archive. A standalone installer supports Essential only. |
+| Footer missing after setup | Restart Codex. Check `/statusline` for the MountainLabs provider. If your client or administrator disables providers, use `./install.sh --codex essential`. |
+| Right side cut off | Switch to `./install.sh --codex compact` and restart. |
+| Limits look reversed after upgrading | Essential labels remaining allowances. The custom modes display percentages used. |
+
+### Claude Code troubleshooting
+
 | Symptom | Fix |
 |---|---|
 | Boxes / `?` where icons should be | Terminal font isn't a Nerd Font. Install one and set it as the terminal font. |
 | 5h / weekly gauges missing | Expected on pay-as-you-go API billing — those fields come with Pro/Max plans. |
 | Cost looks off | Update the Claude Code CLI; the estimate tracks the pricing the installed version knows. |
-| `agt` segment missing | Expected until the session spawns a Task/Agent subagent. Older CLIs that inline subagent turns (no `subagents/` dir) won't populate it. |
+| `agt` segment missing | Use Full or Diagnostic. Compact skips transcript reads. A session must have spawned a Task/Agent subagent. Older CLIs that inline subagent turns (no `subagents/` dir) won't populate it. |
 | `agt` cost looks off | Its per-model rates are a local estimate — sync the `agent_spend` pricing block with the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing). |
 | Bar is blank or errors | Run it by hand: `echo '{}' \| ~/.claude/statusline.sh` (needs `jq`). |
 | A project shows a different bar | Settings precedence — see above. |

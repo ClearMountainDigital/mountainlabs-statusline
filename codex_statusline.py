@@ -266,7 +266,7 @@ def respond(method, params, footer):
         return dict(
             protocolVersion="2025-06-18",
             capabilities=dict(tools={}, resources={}),
-            serverInfo=dict(name="mountainlabs", version="2.0.0-dev"),
+            serverInfo=dict(name="mountainlabs", version="2.0.0"),
         )
     if method == "ping":
         return {}

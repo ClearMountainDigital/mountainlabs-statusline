@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        The statusline aims to stay one dependency-light bash script. Ideas that fit that
-        constraint (no daemon, no new hard dependencies) are the easiest to land.
+        Tell us which CLI and layout you use, how wide your terminal is, and
+        what information you want to see. Mention any new dependencies.
   - type: textarea
     id: problem
     attributes:

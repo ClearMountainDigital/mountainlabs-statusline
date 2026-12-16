@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# MountainLabs — Claude Code statusline          v2.0.0-dev · MIT · MountainLabs.ai
+# MountainLabs — Claude Code statusline          v2.0.0 · MIT · MountainLabs.ai
 # https://github.com/ClearMountainDigital/mountainlabs-statusline
 #
 # A two-line live dashboard rendered above the Claude Code prompt:
@@ -8,7 +8,7 @@
 #   Line 2 (telemetry): context · 5h/weekly caps · cost+burn · agent spend · churn · timer
 #
 # Reads the native status JSON Claude Code streams on stdin — no log scraping
-# and no estimates of our own; the same numbers the app itself reports.
+# and estimates agent spend separately from local subagent transcripts.
 #
 # Requires: bash, jq, git, awk, date — plus a Nerd Font for the  branch /
 #  folder /  worktree / powerline separator glyphs.
